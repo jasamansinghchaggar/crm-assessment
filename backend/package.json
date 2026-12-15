@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "NODE_ENV=development tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && tsc-alias",
     "start": "NODE_ENV=production node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -40,6 +40,7 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
+    "tsc-alias": "^1.9.12",
     "tsx": "^4.23.16",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.76.0"
