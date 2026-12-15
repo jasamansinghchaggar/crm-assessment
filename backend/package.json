@@ -8,6 +8,10 @@
     "build": "tsc",
     "start": "NODE_ENV=production node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:validate": "NODE_ENV=development prisma validate",
     "db:generate": "NODE_ENV=development prisma generate",
     "db:migrate": "NODE_ENV=development prisma migrate dev",
@@ -26,13 +30,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2"
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.76.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
