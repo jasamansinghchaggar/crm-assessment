@@ -22,11 +22,16 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
+    "resend": "^6.45.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -35,13 +40,15 @@
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1"
+    "prisma": "^7.10.1",
+    "supertest": "^7.3.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents": false,
     "prisma@7.10.1": true,
-    "@prisma/engines@7.10.1": true
+    "@prisma/engines@7.10.1": true,
+    "bcrypt@6.0.0": true
   },
   "overrides": {
     "@prisma/config@7.10.1": {
