@@ -6,6 +6,10 @@ const envFile =
 
 dotenv.config({ path: envFile })
 
+if (process.env.NODE_ENV === "test" && process.env.TEST_DATABASE_URL) {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -38,6 +42,14 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   })
   .superRefine((value, ctx) => {
+    if (value.NODE_ENV === "test" && !value.TEST_DATABASE_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["TEST_DATABASE_URL"],
+        message: "TEST_DATABASE_URL is required when running tests",
+      })
+    }
+
     if (value.NODE_ENV !== "production") return
 
     for (const key of ["FRONTEND_ORIGIN", "APP_URL"]) {
