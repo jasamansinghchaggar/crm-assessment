@@ -16,7 +16,9 @@ if (env.TRUST_PROXY > 0) app.set("trust proxy", env.TRUST_PROXY)
 app.use(helmet())
 app.use(
   cors({
-    origin: env.FRONTEND_ORIGIN,
+    origin(origin, callback) {
+      callback(null, !origin || origin === env.FRONTEND_ORIGIN)
+    },
     credentials: true,
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", CSRF_HEADER],

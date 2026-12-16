@@ -4,7 +4,9 @@ import { normalizeEmail } from "@/utils/email.js"
 const MAX_PASSWORD_BYTES = 72
 
 export const emailSchema = z
-  .email("Invalid email address")
+  .string()
+  .trim()
+  .pipe(z.email("Invalid email address"))
   .transform(normalizeEmail)
 
 export const passwordSchema = z

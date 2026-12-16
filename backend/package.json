@@ -17,7 +17,9 @@
     "db:migrate": "NODE_ENV=development prisma migrate dev",
     "db:deploy": "NODE_ENV=production prisma migrate deploy",
     "db:studio": "NODE_ENV=development prisma studio",
-    "db:seed": "NODE_ENV=development node --import ./src/config/register-alias.js prisma/seed.js"
+    "db:seed": "NODE_ENV=development node --import ./src/config/register-alias.js prisma/seed.js",
+    "test": "npm run test:setup && NODE_ENV=test RESEND_API_KEY=re_test_placeholder node --import ./src/config/register-alias.js --test --test-concurrency=1 tests/*.test.js",
+    "test:setup": "NODE_ENV=test prisma migrate deploy"
   },
   "type": "module",
   "dependencies": {
