@@ -124,6 +124,13 @@ export async function resendInvitation({ id, invitedBy }) {
     })
   }
 
+  if (pending.user.deletedAt) {
+    throw new AppError("This invitation can no longer be used", {
+      status: 409,
+      code: "INVITATION_UNAVAILABLE",
+    })
+  }
+
   await getAssignableRole(invitedBy.permissions, pending.roleId)
 
   const token = generateOpaqueToken()

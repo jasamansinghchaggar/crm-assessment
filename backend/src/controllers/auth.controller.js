@@ -50,14 +50,7 @@ export async function refreshHandler(req, res) {
     })
   }
 
-  let rotated
-
-  try {
-    rotated = await rotateSession(refreshToken)
-  } catch (error) {
-    clearAuthCookies(res)
-    throw error
-  }
+  const rotated = await rotateSession(refreshToken)
 
   const { session, user } = rotated
 

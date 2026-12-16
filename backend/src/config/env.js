@@ -10,6 +10,20 @@ if (process.env.NODE_ENV === "test" && process.env.TEST_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL
 }
 
+function optionalString() {
+  return z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional()
+  )
+}
+
+function optionalUrl() {
+  return z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url().optional()
+  )
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -27,16 +41,19 @@ const envSchema = z
     FRONTEND_ORIGIN: z.url().default("http://localhost:5173"),
     APP_URL: z.url().default("http://localhost:5173"),
 
-    RESEND_API_KEY: z.string().min(1).optional(),
+    RESEND_API_KEY: optionalString(),
     EMAIL_FROM: z.string().min(1).default("CRM <no-reply@example.com>"),
 
-    ADMIN_NAME: z.string().min(1).optional(),
-    ADMIN_EMAIL: z.email().optional(),
-    ADMIN_PASSWORD: z.string().min(1).optional(),
+    ADMIN_NAME: optionalString(),
+    ADMIN_EMAIL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.email().optional()
+    ),
+    ADMIN_PASSWORD: optionalString(),
 
-    TEST_DATABASE_URL: z.url().optional(),
+    TEST_DATABASE_URL: optionalUrl(),
 
-    COOKIE_DOMAIN: z.string().min(1).optional(),
+    COOKIE_DOMAIN: optionalString(),
     COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
 
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
@@ -47,6 +64,14 @@ const envSchema = z
         code: "custom",
         path: ["TEST_DATABASE_URL"],
         message: "TEST_DATABASE_URL is required when running tests",
+      })
+    }
+
+    if (value.COOKIE_SAMESITE === "none" && value.NODE_ENV !== "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["COOKIE_SAMESITE"],
+        message: "SameSite=None cookies require a production HTTPS environment",
       })
     }
 
@@ -72,5 +97,3 @@ const envSchema = z
   })
 
 export const env = envSchema.parse(process.env)
-
-export const isProduction = env.NODE_ENV === "production"
