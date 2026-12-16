@@ -5,12 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build --mode prod",
+    "build": "vite build --mode prod",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -b --noEmit",
     "preview": "vite preview --mode prod"
   },
   "dependencies": {
@@ -34,9 +33,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
-    "@types/node": "^24",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
     "eslint": "^10",
     "eslint-config-prettier": "^10.2.0",
@@ -45,8 +41,6 @@
     "globals": "^17",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "typescript": "~6.0.2",
-    "typescript-eslint": "^8",
     "vite": "^8"
   },
   "allowScripts": {
