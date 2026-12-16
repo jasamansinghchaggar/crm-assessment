@@ -273,6 +273,43 @@ describe("access tokens", () => {
     assert.equal(me.status, 401)
     assert.equal(refresh.status, 401)
   })
+
+  it("blocks existing sessions once the account stops being active", async () => {
+    for (const status of ["INACTIVE", "SUSPENDED"]) {
+      const user = await createUser({ password: PASSWORD })
+      const { client, csrf } = await loginAgent({
+        email: user.email,
+        password: PASSWORD,
+      })
+
+      assert.equal((await client.get("/api/auth/me")).status, 200)
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { status },
+      })
+
+      assert.equal((await client.get("/api/auth/me")).status, 401, status)
+      assert.equal(
+        (await client.post("/api/auth/refresh").set("x-csrf-token", csrf))
+          .status,
+        401
+      )
+    }
+
+    const deleted = await createUser({ password: PASSWORD })
+    const { client } = await loginAgent({
+      email: deleted.email,
+      password: PASSWORD,
+    })
+
+    await prisma.user.update({
+      where: { id: deleted.id },
+      data: { deletedAt: new Date() },
+    })
+
+    assert.equal((await client.get("/api/auth/me")).status, 401)
+  })
 })
 
 describe("refresh tokens", () => {
