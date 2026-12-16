@@ -1,6 +1,17 @@
 import { login } from "@/services/auth.service.js"
+import {
+  revokeSessionByRefreshToken,
+  rotateSession,
+} from "@/services/session.service.js"
 import { sendSuccess } from "@/utils/api-response.js"
-import { currentCsrfToken, setAuthCookies } from "@/utils/cookie.js"
+import { AppError } from "@/utils/app-error.js"
+import {
+  clearAuthCookies,
+  currentCsrfToken,
+  setAuthCookies,
+} from "@/utils/cookie.js"
+import { REFRESH_COOKIE } from "@/constants/auth.js"
+import { signAccessToken } from "@/utils/token.js"
 
 export async function loginHandler(req, res) {
   const { email, password, rememberMe } = req.body
@@ -21,4 +32,54 @@ export async function loginHandler(req, res) {
   })
 
   sendSuccess(res, { message: "Login successful", data: { user } })
+}
+
+export async function refreshHandler(req, res) {
+  const refreshToken = req.cookies?.[REFRESH_COOKIE]
+
+  if (!refreshToken) {
+    throw new AppError("Invalid or expired refresh token", {
+      status: 401,
+      code: "INVALID_REFRESH_TOKEN",
+    })
+  }
+
+  let rotated
+
+  try {
+    rotated = await rotateSession(refreshToken)
+  } catch (error) {
+    clearAuthCookies(res)
+    throw error
+  }
+
+  const { session, user } = rotated
+
+  setAuthCookies(res, {
+    accessToken: signAccessToken({
+      userId: session.userId,
+      sessionId: session.id,
+    }),
+    refreshToken: rotated.refreshToken,
+    csrfToken: currentCsrfToken(req),
+    refreshMaxAge: Math.max(0, session.expiresAt.getTime() - Date.now()),
+  })
+
+  sendSuccess(res, { message: "Session refreshed", data: { user } })
+}
+
+export async function logoutHandler(req, res) {
+  const refreshToken = req.cookies?.[REFRESH_COOKIE]
+
+  if (refreshToken) await revokeSessionByRefreshToken(refreshToken)
+
+  clearAuthCookies(res)
+  sendSuccess(res, { message: "Logout successful" })
+}
+
+export function meHandler(req, res) {
+  sendSuccess(res, {
+    message: "Current user retrieved",
+    data: { user: req.auth.user },
+  })
 }

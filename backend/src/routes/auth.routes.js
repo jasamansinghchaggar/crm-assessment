@@ -1,5 +1,12 @@
 import { Router } from "express"
-import { loginHandler } from "@/controllers/auth.controller.js"
+import {
+  loginHandler,
+  logoutHandler,
+  meHandler,
+  refreshHandler,
+} from "@/controllers/auth.controller.js"
+import { authenticate } from "@/middleware/authenticate.js"
+import { csrfProtection } from "@/middleware/csrf.js"
 import { authRateLimiter } from "@/middleware/rate-limit.js"
 import { validate } from "@/middleware/validate.js"
 import { loginSchema } from "@/validators/auth.validator.js"
@@ -12,5 +19,8 @@ router.post(
   validate({ body: loginSchema }),
   loginHandler
 )
+router.post("/refresh", authRateLimiter, csrfProtection, refreshHandler)
+router.post("/logout", csrfProtection, logoutHandler)
+router.get("/me", authenticate, meHandler)
 
 export default router

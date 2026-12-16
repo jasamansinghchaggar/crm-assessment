@@ -1,6 +1,6 @@
 import { prisma } from "@/config/prisma.js"
 
-const userWithAccess = {
+export const userWithAccessInclude = {
   role: {
     include: {
       rolePermissions: { include: { permission: true } },
@@ -9,7 +9,7 @@ const userWithAccess = {
 }
 
 export function findUserWithAccess(where) {
-  return prisma.user.findUnique({ where, include: userWithAccess })
+  return prisma.user.findUnique({ where, include: userWithAccessInclude })
 }
 
 export function isActiveUser(user) {
