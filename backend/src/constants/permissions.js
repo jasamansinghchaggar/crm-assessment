@@ -1,0 +1,56 @@
+export const PERMISSIONS = [
+  { name: "users:create", description: "Create users" },
+  { name: "users:read", description: "View users" },
+  { name: "users:update", description: "Update users" },
+  { name: "users:delete", description: "Delete users" },
+  { name: "users:invite", description: "Invite users" },
+  { name: "roles:create", description: "Create roles" },
+  { name: "roles:read", description: "View roles" },
+  { name: "roles:update", description: "Update roles" },
+  { name: "roles:delete", description: "Delete roles" },
+  { name: "leads:create", description: "Create leads" },
+  { name: "leads:read", description: "View leads" },
+  { name: "leads:update", description: "Update leads" },
+  { name: "leads:assign", description: "Assign leads to users" },
+  { name: "reports:read", description: "View reports" },
+  { name: "dashboard:read", description: "View the dashboard" },
+]
+
+const ALL_PERMISSIONS = PERMISSIONS.map(({ name }) => name)
+
+export const DEFAULT_ROLES = [
+  {
+    name: "ADMIN",
+    description: "Full access to every CRM resource",
+    permissions: ALL_PERMISSIONS,
+  },
+  {
+    name: "SALES_MANAGER",
+    description: "Manages the sales pipeline and the sales team",
+    permissions: [
+      "users:read",
+      "users:invite",
+      "leads:create",
+      "leads:read",
+      "leads:update",
+      "leads:assign",
+      "reports:read",
+      "dashboard:read",
+    ],
+  },
+  {
+    name: "SALES_REP",
+    description: "Works assigned leads",
+    permissions: [
+      "leads:create",
+      "leads:read",
+      "leads:update",
+      "dashboard:read",
+    ],
+  },
+  {
+    name: "VIEWER",
+    description: "Read-only access to CRM data",
+    permissions: ["leads:read", "reports:read", "dashboard:read"],
+  },
+]

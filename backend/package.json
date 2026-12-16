@@ -16,7 +16,8 @@
     "db:generate": "NODE_ENV=development prisma generate",
     "db:migrate": "NODE_ENV=development prisma migrate dev",
     "db:deploy": "NODE_ENV=production prisma migrate deploy",
-    "db:studio": "NODE_ENV=development prisma studio"
+    "db:studio": "NODE_ENV=development prisma studio",
+    "db:seed": "NODE_ENV=development node --import ./src/config/register-alias.js prisma/seed.js"
   },
   "type": "module",
   "dependencies": {

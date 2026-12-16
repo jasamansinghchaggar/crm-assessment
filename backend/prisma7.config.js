@@ -6,6 +6,7 @@ export default defineConfig({
 
   migrations: {
     path: "prisma/migrations",
+    seed: "node --import ./src/config/register-alias.js prisma/seed.js",
   },
 
   datasource: {
