@@ -1,4 +1,5 @@
 import { Router } from "express"
+import authRoutes from "@/routes/auth.routes.js"
 
 const router = Router()
 
@@ -8,5 +9,7 @@ router.get("/health", (_req, res) => {
     message: "CRM API is running",
   })
 })
+
+router.use("/auth", authRoutes)
 
 export default router

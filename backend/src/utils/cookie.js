@@ -8,6 +8,7 @@ import {
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
 } from "@/constants/auth.js"
+import { generateOpaqueToken } from "@/utils/token.js"
 
 function baseOptions() {
   return {
@@ -42,6 +43,10 @@ export function setAuthCookies(
     path: CSRF_COOKIE_PATH,
     maxAge: refreshMaxAge,
   })
+}
+
+export function currentCsrfToken(req) {
+  return req.cookies?.[CSRF_COOKIE] ?? generateOpaqueToken()
 }
 
 export function clearAuthCookies(res) {

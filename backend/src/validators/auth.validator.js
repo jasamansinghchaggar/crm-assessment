@@ -1,6 +1,11 @@
 import { z } from "zod"
+import { normalizeEmail } from "@/utils/email.js"
 
 const MAX_PASSWORD_BYTES = 72
+
+export const emailSchema = z
+  .email("Invalid email address")
+  .transform(normalizeEmail)
 
 export const passwordSchema = z
   .string()
@@ -12,3 +17,9 @@ export const passwordSchema = z
   .regex(/[a-z]/, "Password must contain a lowercase letter")
   .regex(/[0-9]/, "Password must contain a number")
   .regex(/[^A-Za-z0-9]/, "Password must contain a special character")
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Password is required"),
+  rememberMe: z.boolean().default(false),
+})
