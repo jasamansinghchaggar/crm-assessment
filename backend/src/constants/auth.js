@@ -5,6 +5,10 @@ const DAY = 24 * HOUR
 
 export const BCRYPT_COST = 12
 
+export const RATE_LIMIT_WINDOW_MS = 15 * MINUTE
+export const GLOBAL_RATE_LIMIT_MAX = 500
+export const AUTH_RATE_LIMIT_MAX = 10
+
 export const ACCESS_TOKEN_TTL_MS = 15 * MINUTE
 export const SESSION_TTL_MS = 7 * DAY
 export const REMEMBER_ME_SESSION_TTL_MS = 30 * DAY
