@@ -2,12 +2,12 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "backend of crm",
-  "main": "dist/server.js",
+  "engines": {
+    "node": "^22.15.0 || >=24.0.0"
+  },
   "scripts": {
-    "dev": "NODE_ENV=development tsx watch src/server.ts",
-    "build": "tsc && tsc-alias",
-    "start": "NODE_ENV=production node dist/server.js",
-    "typecheck": "tsc --noEmit",
+    "dev": "NODE_ENV=development node --import ./src/config/register-alias.js --watch src/server.js",
+    "start": "NODE_ENV=production node --import ./src/config/register-alias.js src/server.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -31,19 +31,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1",
-    "tsc-alias": "^1.9.12",
-    "tsx": "^4.23.16",
-    "typescript": "~6.0.2",
-    "typescript-eslint": "^8.76.0"
+    "prisma": "^7.10.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
