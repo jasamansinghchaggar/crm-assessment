@@ -20,6 +20,12 @@ import {
   registerSchema,
   resetPasswordSchema,
 } from "@/validators/auth.validator.js"
+import { sessionIdSchema } from "@/validators/session.validator.js"
+import {
+  listSessionsHandler,
+  logoutAllHandler,
+  revokeSessionHandler,
+} from "@/controllers/session.controller.js"
 
 const router = Router()
 
@@ -57,5 +63,14 @@ router.patch(
   validate({ body: changePasswordSchema }),
   changePasswordHandler
 )
+router.get("/sessions", authenticate, listSessionsHandler)
+router.delete(
+  "/sessions/:id",
+  authenticate,
+  csrfProtection,
+  validate({ params: sessionIdSchema }),
+  revokeSessionHandler
+)
+router.post("/logout-all", authenticate, csrfProtection, logoutAllHandler)
 
 export default router
