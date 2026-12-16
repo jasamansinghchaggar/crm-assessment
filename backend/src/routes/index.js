@@ -1,5 +1,6 @@
 import { Router } from "express"
 import authRoutes from "@/routes/auth.routes.js"
+import invitationRoutes from "@/routes/invitation.routes.js"
 
 const router = Router()
 
@@ -11,5 +12,6 @@ router.get("/health", (_req, res) => {
 })
 
 router.use("/auth", authRoutes)
+router.use("/invitations", invitationRoutes)
 
 export default router

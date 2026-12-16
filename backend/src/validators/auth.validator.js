@@ -23,3 +23,9 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
   rememberMe: z.boolean().default(false),
 })
+
+export const registerSchema = z.object({
+  token: z.string().min(1, "Invitation token is required"),
+  name: z.string().trim().min(1).max(100).optional(),
+  password: passwordSchema,
+})

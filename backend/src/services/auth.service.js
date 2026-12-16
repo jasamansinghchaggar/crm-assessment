@@ -7,8 +7,15 @@ import {
 } from "@/services/user.service.js"
 import { AppError } from "@/utils/app-error.js"
 import { normalizeEmail } from "@/utils/email.js"
-import { verifyPassword } from "@/utils/password.js"
-import { signAccessToken } from "@/utils/token.js"
+import { hashPassword, verifyPassword } from "@/utils/password.js"
+import { hashToken, signAccessToken } from "@/utils/token.js"
+
+function invalidInvitation() {
+  return new AppError("Invitation is invalid, expired or already used", {
+    status: 400,
+    code: "INVALID_INVITATION",
+  })
+}
 
 export async function login({
   email,
@@ -50,4 +57,58 @@ export async function login({
       sessionId: session.id,
     }),
   }
+}
+
+export async function register({ token, name, password }) {
+  const passwordHash = await hashPassword(password)
+  const tokenHash = hashToken(token)
+
+  const user = await prisma.$transaction(async (tx) => {
+    const invitation = await tx.invitation.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    })
+
+    const usable =
+      invitation &&
+      !invitation.acceptedAt &&
+      !invitation.revokedAt &&
+      invitation.expiresAt > new Date() &&
+      !invitation.user.deletedAt &&
+      invitation.user.status === "PENDING"
+
+    if (!usable) throw invalidInvitation()
+
+    const now = new Date()
+
+    const { count } = await tx.invitation.updateMany({
+      where: { id: invitation.id, acceptedAt: null, revokedAt: null },
+      data: { acceptedAt: now },
+    })
+
+    if (count !== 1) throw invalidInvitation()
+
+    await tx.invitation.updateMany({
+      where: {
+        userId: invitation.userId,
+        id: { not: invitation.id },
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
+    })
+
+    return tx.user.update({
+      where: { id: invitation.userId },
+      data: {
+        passwordHash,
+        status: "ACTIVE",
+        emailVerifiedAt: now,
+        name: name ?? invitation.user.name,
+        roleId: invitation.roleId,
+      },
+    })
+  })
+
+  return { id: user.id, email: user.email, name: user.name }
 }

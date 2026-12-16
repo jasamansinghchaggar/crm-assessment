@@ -1,4 +1,4 @@
-import { login } from "@/services/auth.service.js"
+import { login, register } from "@/services/auth.service.js"
 import {
   revokeSessionByRefreshToken,
   rotateSession,
@@ -81,5 +81,15 @@ export function meHandler(req, res) {
   sendSuccess(res, {
     message: "Current user retrieved",
     data: { user: req.auth.user },
+  })
+}
+
+export async function registerHandler(req, res) {
+  const user = await register(req.body)
+
+  sendSuccess(res, {
+    status: 201,
+    message: "Registration successful",
+    data: { user },
   })
 }
