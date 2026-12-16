@@ -1,4 +1,10 @@
-import { login, register } from "@/services/auth.service.js"
+import {
+  changePassword,
+  forgotPassword,
+  login,
+  register,
+  resetPassword,
+} from "@/services/auth.service.js"
 import {
   revokeSessionByRefreshToken,
   rotateSession,
@@ -92,4 +98,30 @@ export async function registerHandler(req, res) {
     message: "Registration successful",
     data: { user },
   })
+}
+
+export async function forgotPasswordHandler(req, res) {
+  await forgotPassword(req.body)
+
+  sendSuccess(res, {
+    message:
+      "If an account exists for that email, a password reset link has been sent",
+  })
+}
+
+export async function resetPasswordHandler(req, res) {
+  await resetPassword(req.body)
+  clearAuthCookies(res)
+
+  sendSuccess(res, { message: "Password reset successful" })
+}
+
+export async function changePasswordHandler(req, res) {
+  await changePassword({
+    userId: req.auth.user.id,
+    sessionId: req.auth.session.id,
+    ...req.body,
+  })
+
+  sendSuccess(res, { message: "Password changed successfully" })
 }

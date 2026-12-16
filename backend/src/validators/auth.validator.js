@@ -29,3 +29,18 @@ export const registerSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   password: passwordSchema,
 })
+
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "Reset token is required"),
+  password: passwordSchema,
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: passwordSchema,
+  revokeOtherSessions: z.boolean().default(true),
+})
