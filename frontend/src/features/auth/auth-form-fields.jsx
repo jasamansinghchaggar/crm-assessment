@@ -46,9 +46,19 @@ export function AuthFormError({ error }) {
   )
 }
 
-export function AuthSubmitButton({ pending, pendingLabel, children }) {
+export function AuthSubmitButton({
+  pending,
+  pendingLabel,
+  children,
+  disabled,
+}) {
   return (
-    <Button type="submit" size="lg" className="w-full" disabled={pending}>
+    <Button
+      type="submit"
+      size="lg"
+      className="w-full"
+      disabled={pending || disabled}
+    >
       {pending && <Spinner data-icon="inline-start" aria-hidden="true" />}
       {pending ? pendingLabel : children}
     </Button>

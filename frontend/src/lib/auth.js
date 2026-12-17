@@ -131,7 +131,7 @@ export function resetPassword(values) {
   )
 }
 
-async function authenticatedRequest(path, options = {}) {
+export async function authenticatedRequest(path, options = {}) {
   const send = () =>
     options.csrf
       ? withSessionLock(() => request(path, options))

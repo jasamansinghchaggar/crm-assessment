@@ -35,6 +35,103 @@ async function invite(client, csrf, { email, roleId }) {
 }
 
 describe("role based access control", () => {
+  it("lists only assignable invitation roles and history without secrets", async () => {
+    const admin = await createUser({ password: PASSWORD, role: "ADMIN" })
+    const manager = await createUser({
+      password: PASSWORD,
+      role: "SALES_MANAGER",
+    })
+    const { client: adminClient, csrf } = await loginAgent({
+      email: admin.email,
+      password: PASSWORD,
+    })
+    const { client: managerClient } = await loginAgent({
+      email: manager.email,
+      password: PASSWORD,
+    })
+    const repEmail = uniqueEmail("directory-rep")
+    const adminEmail = uniqueEmail("directory-admin")
+    for (const [email, name] of [
+      [repEmail, "SALES_REP"],
+      [adminEmail, "ADMIN"],
+    ]) {
+      const sent = await invite(adminClient, csrf, {
+        email,
+        roleId: (await getRole(name)).id,
+      })
+      assert.equal(sent.status, 201)
+    }
+
+    const roles = await managerClient.get("/api/invitations/roles")
+    assert.equal(roles.status, 200)
+    assert.deepEqual(
+      roles.body.data.roles.map(({ name }) => name),
+      ["SALES_MANAGER", "SALES_REP", "VIEWER"]
+    )
+
+    const adminPage = await adminClient.get("/api/invitations?limit=1")
+    assert.equal(adminPage.status, 200)
+    assert.equal(adminPage.body.data.invitations.length, 1)
+    assert.equal(adminPage.body.data.hasMore, true)
+
+    const history = await managerClient.get("/api/invitations")
+    assert.equal(history.status, 200)
+    assert.ok(
+      !history.body.data.invitations.some(({ email }) => email === adminEmail)
+    )
+    const rep = history.body.data.invitations.find(
+      ({ email }) => email === repEmail
+    )
+    assert.equal(rep.status, "PENDING")
+    assert.equal(rep.canResend, true)
+    assert.ok(!("tokenHash" in rep) && !("token" in rep))
+    assert.equal(
+      (await managerClient.get("/api/invitations?page=0")).status,
+      422
+    )
+  })
+
+  it("protects read endpoints and returns a limited directory without secrets", async () => {
+    const viewer = await createUser({ password: PASSWORD, role: "VIEWER" })
+    const manager = await createUser({
+      password: PASSWORD,
+      role: "SALES_MANAGER",
+    })
+    const { client: viewerClient } = await loginAgent({
+      email: viewer.email,
+      password: PASSWORD,
+    })
+    const { client: managerClient } = await loginAgent({
+      email: manager.email,
+      password: PASSWORD,
+    })
+
+    for (const path of [
+      "/api/invitations/roles",
+      "/api/invitations",
+      "/api/users",
+    ]) {
+      assert.equal((await api().get(path)).status, 401)
+      assert.equal((await viewerClient.get(path)).status, 403)
+    }
+
+    const directory = await managerClient.get("/api/users?limit=1")
+    assert.equal(directory.status, 200)
+    assert.equal(directory.body.data.users.length, 1)
+    assert.equal(directory.body.data.hasMore, true)
+    assert.deepEqual(Object.keys(directory.body.data.users[0]).sort(), [
+      "email",
+      "id",
+      "name",
+      "role",
+      "status",
+    ])
+    const next = await managerClient.get("/api/users?page=2&limit=1")
+    assert.equal(next.status, 200)
+    assert.notEqual(next.body.data.users[0].id, directory.body.data.users[0].id)
+    assert.equal((await managerClient.get("/api/users?limit=101")).status, 422)
+  })
+
   it("returns 401 when an unauthenticated user tries to invite", async () => {
     const role = await getRole("SALES_REP")
 

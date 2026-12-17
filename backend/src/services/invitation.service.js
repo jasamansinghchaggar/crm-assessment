@@ -1,7 +1,10 @@
 import { prisma } from "@/config/prisma.js"
 import { INVITATION_TTL_MS } from "@/constants/auth.js"
 import { sendInvitationEmail } from "@/services/email.service.js"
-import { getAssignableRole } from "@/services/role.service.js"
+import {
+  getAssignableRole,
+  listAssignableRoles,
+} from "@/services/role.service.js"
 import { AppError } from "@/utils/app-error.js"
 import { generateOpaqueToken, hashToken } from "@/utils/token.js"
 
@@ -14,6 +17,53 @@ function invalidInvitation() {
 
 function invitationExpiry() {
   return new Date(Date.now() + INVITATION_TTL_MS)
+}
+
+function invitationStatus(invitation, now) {
+  if (invitation.acceptedAt) return "ACCEPTED"
+  if (invitation.revokedAt) return "REVOKED"
+  if (invitation.expiresAt <= now) return "EXPIRED"
+  return "PENDING"
+}
+
+export async function listInvitations(actorPermissions, { page, limit }) {
+  const roles = await listAssignableRoles(actorPermissions)
+  const rows = await prisma.invitation.findMany({
+    where: {
+      roleId: { in: roles.map(({ id }) => id) },
+      user: { deletedAt: null },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * limit,
+    take: limit + 1,
+    select: {
+      id: true,
+      email: true,
+      role: { select: { id: true, name: true } },
+      createdAt: true,
+      expiresAt: true,
+      acceptedAt: true,
+      revokedAt: true,
+      user: { select: { status: true } },
+    },
+  })
+  const now = new Date()
+  const invitations = rows.slice(0, limit).map((row) => {
+    const { id, email, role, createdAt, expiresAt } = row
+    const status = invitationStatus(row, now)
+    return {
+      id,
+      email,
+      role,
+      createdAt,
+      expiresAt,
+      status,
+      canResend:
+        row.user.status === "PENDING" &&
+        (status === "PENDING" || status === "EXPIRED"),
+    }
+  })
+  return { invitations, hasMore: rows.length > limit }
 }
 
 async function deliverInvitation(invitation, token) {

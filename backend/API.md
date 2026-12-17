@@ -119,6 +119,8 @@ defaults to `true` and keeps the current session signed in.
 
 | Method | Endpoint                      | Access         | Body              |
 | ------ | ----------------------------- | -------------- | ----------------- |
+| GET    | `/api/invitations/roles`      | `users:invite` | none              |
+| GET    | `/api/invitations`            | `users:invite` | none              |
 | POST   | `/api/invitations`            | `users:invite` | `email`, `roleId` |
 | POST   | `/api/invitations/verify`     | Public         | `token`           |
 | POST   | `/api/invitations/:id/resend` | `users:invite` | none              |
@@ -129,6 +131,23 @@ resend revokes any previous outstanding invitation for the same user.
 
 Inviting a role requires every permission that role grants; otherwise the API
 returns `403 ROLE_NOT_ALLOWED`.
+
+`GET /api/invitations/roles` returns `data.roles` as `{ id, name }` entries for
+roles the caller can assign. `GET /api/invitations` returns
+`data: { invitations, hasMore }`, newest first, restricted to invitations for
+assignable roles. Each item includes `id`, `email`, `role: { id, name }`,
+`createdAt`, `expiresAt`, `status` (`PENDING`, `EXPIRED`, `ACCEPTED` or
+`REVOKED`), and `canResend`. Tokens and hashes are never returned.
+
+### Team directory
+
+`GET /api/users` requires `users:read` and returns `data: { users, hasMore }`,
+newest first. Each non-deleted user includes `id`, `email`, `name`, `status`,
+and `role: { id, name }`.
+
+Both lists accept positive integer `page` and `limit` query parameters
+(defaults `1` and `20`; maximum page `1000000`, maximum limit `100`).
+Invalid parameters return `422 VALIDATION_ERROR`.
 
 ### Sessions
 

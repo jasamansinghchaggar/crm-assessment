@@ -1,8 +1,10 @@
 import {
   createInvitation,
+  listInvitations,
   resendInvitation,
   verifyInvitation,
 } from "@/services/invitation.service.js"
+import { listAssignableRoles } from "@/services/role.service.js"
 import { sendSuccess } from "@/utils/api-response.js"
 
 function presentInvitation(invitation) {
@@ -12,6 +14,19 @@ function presentInvitation(invitation) {
     roleId: invitation.roleId,
     expiresAt: invitation.expiresAt,
   }
+}
+
+export async function listInvitationRolesHandler(req, res) {
+  const roles = await listAssignableRoles(req.auth.user.permissions)
+  sendSuccess(res, { message: "Assignable roles retrieved", data: { roles } })
+}
+
+export async function listInvitationsHandler(req, res) {
+  const data = await listInvitations(
+    req.auth.user.permissions,
+    req.validatedQuery
+  )
+  sendSuccess(res, { message: "Invitations retrieved", data })
 }
 
 export async function createInvitationHandler(req, res) {

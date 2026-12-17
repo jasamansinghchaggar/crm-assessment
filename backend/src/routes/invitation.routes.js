@@ -1,6 +1,8 @@
 import { Router } from "express"
 import {
   createInvitationHandler,
+  listInvitationRolesHandler,
+  listInvitationsHandler,
   resendInvitationHandler,
   verifyInvitationHandler,
 } from "@/controllers/invitation.controller.js"
@@ -13,8 +15,23 @@ import {
   invitationIdSchema,
   verifyInvitationSchema,
 } from "@/validators/invitation.validator.js"
+import { paginationSchema } from "@/validators/pagination.validator.js"
 
 const router = Router()
+
+router.get(
+  "/roles",
+  authenticate,
+  authorize("users:invite"),
+  listInvitationRolesHandler
+)
+router.get(
+  "/",
+  authenticate,
+  authorize("users:invite"),
+  validate({ query: paginationSchema }),
+  listInvitationsHandler
+)
 
 router.post(
   "/",

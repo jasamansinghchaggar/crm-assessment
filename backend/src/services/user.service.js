@@ -12,6 +12,24 @@ export function findUserWithAccess(where) {
   return prisma.user.findUnique({ where, include: userWithAccessInclude })
 }
 
+export async function listUsers({ page, limit }) {
+  const rows = await prisma.user.findMany({
+    where: { deletedAt: null },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * limit,
+    take: limit + 1,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      status: true,
+      role: { select: { id: true, name: true } },
+    },
+  })
+
+  return { users: rows.slice(0, limit), hasMore: rows.length > limit }
+}
+
 export function isActiveUser(user) {
   return Boolean(user) && !user.deletedAt && user.status === "ACTIVE"
 }
