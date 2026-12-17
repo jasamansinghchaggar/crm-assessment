@@ -42,7 +42,9 @@ export function LoginForm({ onSignIn, restoreError }) {
     } catch (error) {
       const fieldErrors = Array.isArray(error.details)
         ? error.details.filter(
-            ({ field }) => field === "email" || field === "password"
+            (detail) =>
+              (detail?.field === "email" || detail?.field === "password") &&
+              typeof detail.message === "string"
           )
         : []
 
