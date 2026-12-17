@@ -130,3 +130,42 @@ export function resetPassword(values) {
     request("auth/reset-password", { method: "POST", body: values })
   )
 }
+
+async function authenticatedRequest(path, options = {}) {
+  const send = () =>
+    options.csrf
+      ? withSessionLock(() => request(path, options))
+      : request(path, options)
+
+  try {
+    return await send()
+  } catch (error) {
+    if (error.code !== "UNAUTHENTICATED" || options.signal?.aborted) throw error
+    if (!(await restoreSession())) throw error
+    return send()
+  }
+}
+
+export function changePassword(values) {
+  return authenticatedRequest("auth/change-password", {
+    method: "PATCH",
+    csrf: true,
+    body: values,
+  })
+}
+
+export async function listSessions(signal) {
+  const { sessions } = await authenticatedRequest("auth/sessions", { signal })
+  return sessions
+}
+
+export function revokeSession(id) {
+  return authenticatedRequest(`auth/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrf: true,
+  })
+}
+
+export function signOutEverywhere() {
+  return authenticatedRequest("auth/logout-all", { method: "POST", csrf: true })
+}

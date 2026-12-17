@@ -5,7 +5,7 @@ export const emailSchema = z
   .trim()
   .pipe(z.email("Enter a valid email address."))
 
-const newPassword = z
+export const newPasswordSchema = z
   .string()
   .min(8, "Use at least 8 characters.")
   .refine((value) => new TextEncoder().encode(value).length <= 72, {
@@ -16,27 +16,31 @@ const newPassword = z
   .regex(/[0-9]/, "Add a number.")
   .regex(/[^A-Za-z0-9]/, "Add a special character.")
 
-const passwordFields = {
-  password: newPassword,
-  confirmation: z.string().min(1, "Confirm your password."),
-}
+export const passwordConfirmationSchema = z
+  .string()
+  .min(1, "Confirm your password.")
 
 const passwordsMatch = ({ password, confirmation }) => password === confirmation
-const mismatchError = {
+export const passwordMismatchError = {
   path: ["confirmation"],
   message: "Passwords must match.",
 }
 
+const passwordFields = {
+  password: newPasswordSchema,
+  confirmation: passwordConfirmationSchema,
+}
+
 export const resetPasswordSchema = z
   .object(passwordFields)
-  .refine(passwordsMatch, mismatchError)
+  .refine(passwordsMatch, passwordMismatchError)
 
 export const registerSchema = z
   .object({
     ...passwordFields,
     name: z.string().trim().max(100, "Use 100 characters or fewer."),
   })
-  .refine(passwordsMatch, mismatchError)
+  .refine(passwordsMatch, passwordMismatchError)
 
 export function readLinkToken(params) {
   const tokens = params.getAll("token")

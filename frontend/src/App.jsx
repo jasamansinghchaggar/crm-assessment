@@ -9,9 +9,10 @@ import { ResetPasswordPage } from "@/features/auth/reset-password-page"
 import { useAuthSession } from "@/features/auth/use-auth-session"
 import { getRoleDashboard } from "@/features/dashboard/dashboard-roles"
 import { DashboardRoute } from "@/features/dashboard/dashboard-route"
+import { SecurityRoute, securityPath } from "@/features/security/security-route"
 
 function App() {
-  const { loading, user, error, signIn, signOut, resetPassword } =
+  const { loading, user, error, signIn, signOut, resetPassword, clearSession } =
     useAuthSession()
   const dashboard = getRoleDashboard(user?.role?.name)
   const home = user ? (dashboard?.path ?? "/dashboard") : "/login"
@@ -45,6 +46,16 @@ function App() {
           <Route
             path="/reset-password"
             element={<ResetPasswordPage onReset={resetPassword} />}
+          />
+          <Route
+            path={securityPath}
+            element={
+              <SecurityRoute
+                user={user}
+                dashboardPath={home}
+                onSessionEnded={clearSession}
+              />
+            }
           />
           <Route
             path="/dashboard/*"

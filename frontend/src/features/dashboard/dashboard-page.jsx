@@ -1,6 +1,10 @@
+import { Link } from "react-router"
+
 import { PageCard } from "@/components/layout/page-card"
+import { buttonVariants } from "@/components/ui/button"
 import { CardContent, CardFooter } from "@/components/ui/card"
 import { SignOutAction } from "@/features/auth/sign-out-action"
+import { securityPath } from "@/features/security/security-route"
 
 export function DashboardPage({ user, dashboard, onSignOut }) {
   const title = dashboard ? `${dashboard.label} dashboard` : "Access denied"
@@ -27,6 +31,12 @@ export function DashboardPage({ user, dashboard, onSignOut }) {
         </CardContent>
       )}
       <CardFooter className="flex-col items-start gap-4">
+        <Link
+          to={securityPath}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          Account security
+        </Link>
         <SignOutAction onSignOut={onSignOut} />
       </CardFooter>
     </PageCard>
