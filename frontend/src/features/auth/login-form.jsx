@@ -16,9 +16,10 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { emailSchema } from "@/features/auth/auth-validation"
 
 const loginSchema = z.object({
-  email: z.string().trim().pipe(z.email("Enter a valid email address.")),
+  email: emailSchema,
   password: z.string().min(1, "Enter your password."),
   rememberMe: z.boolean(),
 })

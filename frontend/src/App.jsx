@@ -4,13 +4,16 @@ import { AppShell } from "@/components/layout/app-shell"
 import { Spinner } from "@/components/ui/spinner"
 import { ForgotPasswordPage } from "@/features/auth/forgot-password-page"
 import { LoginPage } from "@/features/auth/login-page"
+import { RegisterPage } from "@/features/auth/register-page"
+import { ResetPasswordPage } from "@/features/auth/reset-password-page"
 import { useAuthSession } from "@/features/auth/use-auth-session"
 import { getRoleDashboard } from "@/features/dashboard/dashboard-roles"
 import { DashboardRoute } from "@/features/dashboard/dashboard-route"
 
 function App() {
-  const { loading, user, error, signIn, signOut } = useAuthSession()
-  const dashboard = getRoleDashboard(user)
+  const { loading, user, error, signIn, signOut, resetPassword } =
+    useAuthSession()
+  const dashboard = getRoleDashboard(user?.role?.name)
   const home = user ? (dashboard?.path ?? "/dashboard") : "/login"
 
   return (
@@ -35,6 +38,14 @@ function App() {
             }
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route
+            path="/register"
+            element={<RegisterPage user={user} onSignOut={signOut} />}
+          />
+          <Route
+            path="/reset-password"
+            element={<ResetPasswordPage onReset={resetPassword} />}
+          />
           <Route
             path="/dashboard/*"
             element={

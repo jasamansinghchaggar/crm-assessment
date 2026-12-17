@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { restoreSession, signIn, signOut } from "@/lib/auth"
+import { resetPassword, restoreSession, signIn, signOut } from "@/lib/auth"
 
 export function useAuthSession() {
   const [session, setSession] = useState({
@@ -42,5 +42,15 @@ export function useAuthSession() {
     setSession({ loading: false, user: null, error: "" })
   }
 
-  return { ...session, signIn: handleSignIn, signOut: handleSignOut }
+  async function handlePasswordReset(values) {
+    await resetPassword(values)
+    setSession({ loading: false, user: null, error: "" })
+  }
+
+  return {
+    ...session,
+    signIn: handleSignIn,
+    signOut: handleSignOut,
+    resetPassword: handlePasswordReset,
+  }
 }

@@ -8,6 +8,6 @@ const dashboardsByRole = new Map([
   ["VIEWER", { path: "/dashboard/viewer", label: "Viewer" }],
 ])
 
-export function getRoleDashboard(user) {
-  return dashboardsByRole.get(user?.role?.name)
+export function getRoleDashboard(role) {
+  return dashboardsByRole.get(role)
 }
