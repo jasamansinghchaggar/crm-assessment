@@ -7,7 +7,6 @@ import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -35,12 +34,19 @@ function DashboardSidebar({ dashboardLabel, links, activePath }) {
             <SidebarMenuButton
               size="lg"
               tooltip="CRM workspace"
+              className="group-data-[collapsible=icon]:justify-center"
               render={
-                <Link to={links[0].path} onClick={() => setOpenMobile(false)} />
+                <Link
+                  to={links[0].path}
+                  aria-label="CRM workspace"
+                  onClick={() => setOpenMobile(false)}
+                />
               }
             >
-              <IconAddressBook aria-hidden="true" />
-              <span className="flex min-w-0 flex-col">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <IconAddressBook aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
                 <span className="truncate font-semibold">CRM workspace</span>
                 <span className="truncate text-xs">{dashboardLabel}</span>
               </span>
@@ -79,9 +85,6 @@ function DashboardSidebar({ dashboardLabel, links, activePath }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <p className="px-2 text-xs text-sidebar-foreground">CRM</p>
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
@@ -113,7 +116,11 @@ export function DashboardLayout({
           <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 sm:px-6">
             <div className="flex items-center gap-2">
               <SidebarTrigger />
-              <Separator orientation="vertical" className="data-vertical:h-4" />
+              <Separator
+                orientation="vertical"
+                aria-hidden="true"
+                className="bg-muted-foreground/35 data-vertical:h-4 data-vertical:self-center"
+              />
               <span className="text-sm font-medium">{dashboardLabel}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
