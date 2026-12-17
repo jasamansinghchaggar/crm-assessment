@@ -4,8 +4,8 @@ A Customer Relationship Management and Lead Tracking System for managing leads, 
 
 ## Tech Stack
 
-- Frontend: React, TypeScript, Vite, Tailwind CSS, shadcn/ui
-- Backend: Node.js, Express.js, TypeScript
+- Frontend: JavaScript, React, Vite, Tailwind CSS, shadcn/ui
+- Backend: JavaScript, Node.js, Express.js
 - Database: PostgreSQL, Prisma ORM
 - Validation: Zod
 
