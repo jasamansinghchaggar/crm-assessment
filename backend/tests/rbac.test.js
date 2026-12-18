@@ -120,6 +120,7 @@ describe("role based access control", () => {
     assert.equal(directory.body.data.users.length, 1)
     assert.equal(directory.body.data.hasMore, true)
     assert.deepEqual(Object.keys(directory.body.data.users[0]).sort(), [
+      "department",
       "email",
       "id",
       "name",

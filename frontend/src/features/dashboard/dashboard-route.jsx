@@ -1,4 +1,5 @@
 import {
+  IconBuilding,
   IconLayoutDashboard,
   IconMailPlus,
   IconShieldLock,
@@ -9,6 +10,7 @@ import { Navigate, useLocation } from "react-router"
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
+import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
 import { TeamDirectory } from "@/features/team/team-directory"
 
@@ -44,8 +46,20 @@ export default function DashboardRoute({
             path: `${home}/team`,
             label: "Team directory",
             icon: IconUsers,
-            description: "Browse CRM team members and their roles.",
+            description: "Browse CRM team members, departments, and roles.",
             Component: TeamDirectory,
+          },
+        ]
+      : []),
+    ...(dashboard && permissions.includes("departments:read")
+      ? [
+          {
+            path: `${home}/departments`,
+            label: "Departments",
+            icon: IconBuilding,
+            description:
+              "Create departments and keep team membership organized.",
+            Component: DepartmentManager,
           },
         ]
       : []),
@@ -82,7 +96,11 @@ export default function DashboardRoute({
       onSignOut={onSignOut}
     >
       {Component ? (
-        <Component onSessionEnded={onSessionEnded} />
+        <Component
+          onSessionEnded={onSessionEnded}
+          permissions={permissions}
+          currentUserId={user.id}
+        />
       ) : (
         <DashboardOverview links={links.slice(1)} />
       )}

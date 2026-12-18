@@ -143,11 +143,45 @@ assignable roles. Each item includes `id`, `email`, `role: { id, name }`,
 
 `GET /api/users` requires `users:read` and returns `data: { users, hasMore }`,
 newest first. Each non-deleted user includes `id`, `email`, `name`, `status`,
-and `role: { id, name }`.
+`role: { id, name }`, and `department` (`{ id, name }` or `null`).
 
-Both lists accept positive integer `page` and `limit` query parameters
+`PATCH /api/users/:id` requires `users:update` and a CSRF header. The body may
+include any of `name` (string or `null`), `departmentId` (string or `null`),
+`roleId`, and `status` (`ACTIVE`, `INACTIVE`, or `SUSPENDED`). At least one
+field is required. Unknown fields are rejected.
+
+Role changes use the same rule as invitations: the target role must not grant
+permissions beyond the caller's own permissions. Setting status to `INACTIVE`
+or `SUSPENDED` revokes the user's active sessions immediately. A user cannot
+change their own role or deactivate/suspend themselves.
+
+Both list endpoints accept positive integer `page` and `limit` query parameters
 (defaults `1` and `20`; maximum page `1000000`, maximum limit `100`).
 Invalid parameters return `422 VALIDATION_ERROR`.
+
+### Departments
+
+| Method | Endpoint               | Access               | Body                             |
+| ------ | ---------------------- | -------------------- | -------------------------------- |
+| GET    | `/api/departments`     | `departments:read`   | none                             |
+| POST   | `/api/departments`     | `departments:create` | `name`, `description` (optional) |
+| PATCH  | `/api/departments/:id` | `departments:update` | `name` and/or `description`      |
+| DELETE | `/api/departments/:id` | `departments:delete` | none                             |
+
+`GET /api/departments` returns `data: { departments, hasMore }`, ordered by
+name. Each department includes `id`, `name`, `description`, `memberCount`,
+`createdAt`, and `updatedAt`.
+
+Department names are trimmed, case-insensitively unique, and required.
+`description` may be `null`/empty (stored as `null`) and is limited to 500
+characters. Deleting a department unassigns its users (`departmentId` becomes
+`null`) but does not delete users or leads.
+
+### Roles
+
+`GET /api/roles` requires `roles:read` and returns `data: { roles }` containing
+roles the caller may assign (`id`, `name`), using the same privilege rule as
+invitations.
 
 ### Sessions
 

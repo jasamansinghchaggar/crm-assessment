@@ -1,6 +1,8 @@
 import { useState } from "react"
 
+import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -23,27 +25,50 @@ import {
   TeamPagination,
 } from "@/features/team/team-list-controls"
 import { useTeamData } from "@/features/team/use-team-data"
+import { UserEditSheet } from "@/features/team/user-edit-sheet"
 
-export function TeamDirectory({ onSessionEnded }) {
+export function TeamDirectory({
+  permissions = [],
+  currentUserId,
+  onSessionEnded,
+}) {
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
+  const [editing, setEditing] = useState(null)
+  const [notice, setNotice] = useState("")
+  const canEdit = permissions.includes("users:update")
   const result = useTeamData(loadTeam, { page, version: retry, onSessionEnded })
   const users = result?.data?.users
   const hasMore = result?.data?.hasMore
+
+  function refresh() {
+    setRetry((value) => value + 1)
+  }
+
+  function handleSaved(updated) {
+    setNotice(`${updated.name || updated.email} updated.`)
+    setEditing(null)
+    refresh()
+  }
 
   return (
     <Card className="min-w-0">
       <CardHeader>
         <h2 className="font-heading text-2xl leading-8">Team directory</h2>
         <CardDescription>
-          View CRM members, roles, and account status.
+          View CRM members, roles, departments, and account status.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
+        {notice && (
+          <Alert role="status">
+            <AlertTitle>{notice}</AlertTitle>
+          </Alert>
+        )}
         <TeamListState
           result={result}
           empty="No team members found."
-          retry={() => setRetry((value) => value + 1)}
+          retry={refresh}
         >
           {users?.length > 0 && (
             <Table aria-label="Team directory">
@@ -52,7 +77,9 @@ export function TeamDirectory({ onSessionEnded }) {
                   <TableHead scope="col">Name</TableHead>
                   <TableHead scope="col">Email</TableHead>
                   <TableHead scope="col">Role</TableHead>
+                  <TableHead scope="col">Department</TableHead>
                   <TableHead scope="col">Status</TableHead>
+                  {canEdit && <TableHead scope="col">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -63,9 +90,25 @@ export function TeamDirectory({ onSessionEnded }) {
                       <TableCell>{user.name || "—"}</TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>{roleLabel(user.role)}</TableCell>
+                      <TableCell>{user.department?.name || "—"}</TableCell>
                       <TableCell>
                         <Badge variant={variant}>{label}</Badge>
                       </TableCell>
+                      {canEdit && (
+                        <TableCell>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Edit ${user.email}`}
+                            onClick={() => {
+                              setNotice("")
+                              setEditing(user)
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   )
                 })}
@@ -83,6 +126,15 @@ export function TeamDirectory({ onSessionEnded }) {
             hasMore={hasMore}
           />
         </CardFooter>
+      )}
+      {canEdit && (
+        <UserEditSheet
+          user={editing}
+          currentUserId={currentUserId}
+          onClose={() => setEditing(null)}
+          onSaved={handleSaved}
+          onSessionEnded={onSessionEnded}
+        />
       )}
     </Card>
   )

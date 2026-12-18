@@ -1,3 +1,5 @@
+import { cn } from "cn"
+
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -51,12 +53,13 @@ export function AuthSubmitButton({
   pendingLabel,
   children,
   disabled,
+  className,
 }) {
   return (
     <Button
       type="submit"
       size="lg"
-      className="w-full"
+      className={cn("w-full", className)}
       disabled={pending || disabled}
     >
       {pending && <Spinner data-icon="inline-start" aria-hidden="true" />}
