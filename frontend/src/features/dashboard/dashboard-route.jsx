@@ -8,7 +8,7 @@ import { Navigate, useLocation } from "react-router"
 
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
-import { securityPath } from "@/features/security/security-route"
+import SecurityPage, { securityPath } from "@/features/security/security-page"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
 import { TeamDirectory } from "@/features/team/team-directory"
 
@@ -54,6 +54,7 @@ export default function DashboardRoute({
       label: "Account security",
       icon: IconShieldLock,
       description: "Change your password or manage active sessions.",
+      Component: SecurityPage,
     },
   ]
   const current = links.find(({ path }) => path === pathname)

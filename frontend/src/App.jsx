@@ -9,7 +9,7 @@ import { RegisterPage } from "@/features/auth/register-page"
 import { ResetPasswordPage } from "@/features/auth/reset-password-page"
 import { useAuthSession } from "@/features/auth/use-auth-session"
 import { getRoleDashboard } from "@/features/dashboard/dashboard-roles"
-import { SecurityRoute, securityPath } from "@/features/security/security-route"
+import { securityPath } from "@/features/security/security-page"
 
 const DashboardRoute = lazy(
   () => import("@/features/dashboard/dashboard-route")
@@ -62,17 +62,26 @@ function App() {
           path="/reset-password"
           element={<ResetPasswordPage onReset={resetPassword} />}
         />
-        <Route
-          path={securityPath}
-          element={
-            <SecurityRoute
+      </Route>
+      <Route
+        path={securityPath}
+        element={
+          <Suspense
+            fallback={
+              <AppShell>
+                <p role="status">Loading dashboard…</p>
+              </AppShell>
+            }
+          >
+            <DashboardRoute
               user={user}
-              dashboardPath={home}
+              dashboard={dashboard}
+              onSignOut={signOut}
               onSessionEnded={clearSession}
             />
-          }
-        />
-      </Route>
+          </Suspense>
+        }
+      />
       <Route
         path="/dashboard/*"
         element={
