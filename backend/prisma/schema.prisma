@@ -14,6 +14,26 @@ enum UserStatus {
   SUSPENDED
 }
 
+enum PipelineStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+}
+
 model User {
   id              String     @id @default(cuid())
   email           String     @unique
@@ -29,12 +49,22 @@ model User {
   roleId String
   role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
   sessions            Session[]
-  invitations         Invitation[]         @relation("InvitedUser")
-  sentInvitations     Invitation[]         @relation("InvitationInviter")
+  invitations         Invitation[]            @relation("InvitedUser")
+  sentInvitations     Invitation[]            @relation("InvitationInviter")
   passwordResetTokens PasswordResetToken[]
+  assignedLeads       Lead[]                  @relation("LeadAssignee")
+  createdLeads        Lead[]                  @relation("LeadCreator")
+  leadAssignmentsFrom LeadAssignmentHistory[] @relation("AssignmentFrom")
+  leadAssignmentsTo   LeadAssignmentHistory[] @relation("AssignmentTo")
+  leadAssignmentsMade LeadAssignmentHistory[] @relation("AssignmentActor")
+  leadStageChanges    LeadStageHistory[]      @relation("StageChangedBy")
 
   @@index([roleId])
+  @@index([departmentId])
   @@index([status])
 }
 
@@ -127,4 +157,73 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model Lead {
+  id          String        @id @default(cuid())
+  contactName String
+  email       String?
+  phone       String?
+  company     String?
+  jobTitle    String?
+  source      String?
+  stage       PipelineStage @default(NEW)
+  value       Decimal?      @db.Decimal(14, 2)
+  notes       String?
+  closedAt    DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  assignedToId String?
+  assignedTo   User?   @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  createdById String
+  createdBy   User   @relation("LeadCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  assignmentHistory LeadAssignmentHistory[]
+  stageHistory      LeadStageHistory[]
+
+  @@index([stage])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@index([email])
+  @@index([company])
+}
+
+model LeadAssignmentHistory {
+  id     String @id @default(cuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  fromUserId String?
+  fromUser   User?   @relation("AssignmentFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+
+  toUserId String
+  toUser   User   @relation("AssignmentTo", fields: [toUserId], references: [id], onDelete: Restrict)
+
+  assignedById String
+  assignedBy   User   @relation("AssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([toUserId])
+  @@index([assignedById])
+}
+
+model LeadStageHistory {
+  id     String @id @default(cuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  fromStage PipelineStage?
+  toStage   PipelineStage
+
+  changedById String
+  changedBy   User   @relation("StageChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([changedById])
 }

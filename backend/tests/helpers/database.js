@@ -16,7 +16,7 @@ export function uniqueEmail(prefix = "user") {
 
 export async function resetDatabase() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "User", "Role", "Permission", "RolePermission", "Session", "Invitation", "PasswordResetToken" RESTART IDENTITY CASCADE'
+    'TRUNCATE TABLE "User", "Department", "Role", "Permission", "RolePermission", "Session", "Invitation", "PasswordResetToken", "Lead", "LeadAssignmentHistory", "LeadStageHistory" RESTART IDENTITY CASCADE'
   )
 }
 

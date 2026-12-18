@@ -1,6 +1,7 @@
 import { prisma } from "@/config/prisma.js"
 
 export const userWithAccessInclude = {
+  department: { select: { id: true, name: true } },
   role: {
     include: {
       rolePermissions: { include: { permission: true } },
@@ -49,6 +50,8 @@ export function sanitizeUser(user) {
     emailVerifiedAt: user.emailVerifiedAt,
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
+    departmentId: user.departmentId ?? user.department?.id ?? null,
+    department: user.department ?? null,
     role: {
       id: user.role.id,
       name: user.role.name,

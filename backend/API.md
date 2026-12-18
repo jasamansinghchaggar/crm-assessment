@@ -164,6 +164,108 @@ and a `current` flag. Token hashes are never returned.
 Deleting the current session also clears the authentication cookies. Deleting
 another user's session returns `404 SESSION_NOT_FOUND`.
 
+### Leads
+
+| Method | Endpoint                    | Access         |
+| ------ | --------------------------- | -------------- |
+| GET    | `/api/leads`                | `leads:read`   |
+| POST   | `/api/leads`                | `leads:create` |
+| GET    | `/api/leads/:id`            | `leads:read`   |
+| PATCH  | `/api/leads/:id`            | `leads:update` |
+| PATCH  | `/api/leads/:id/assignment` | `leads:assign` |
+| PATCH  | `/api/leads/:id/stage`      | `leads:update` |
+| GET    | `/api/leads/assignees`      | `leads:assign` |
+
+#### Lead scope
+
+Lead visibility is enforced in the service layer in addition to route
+permissions:
+
+| Role            | Visible leads                                                                     |
+| --------------- | --------------------------------------------------------------------------------- |
+| `ADMIN`         | All leads                                                                         |
+| `SALES_MANAGER` | Leads assigned to active users in the manager's department, plus unassigned leads |
+| `SALES_REP`     | Only leads assigned to themselves                                                 |
+| `VIEWER`        | All leads, read-only                                                              |
+
+A manager without a department sees only unassigned leads and leads assigned to
+themselves. A representative creating a lead is automatically assigned as its
+owner. Administrators and managers can assign leads to active `SALES_REP` users
+within their scope. Out-of-scope lead IDs return `404 LEAD_NOT_FOUND`; a missing
+permission returns `403 FORBIDDEN`.
+
+#### Lead fields
+
+A lead includes `id`, `contactName`, `email`, `phone`, `company`, `jobTitle`,
+`source`, `stage`, `value`, `notes`, `closedAt`, `createdAt`, `updatedAt`,
+`assignedTo`, and `createdBy`. `value` is a decimal string with two places or
+`null`. `assignedTo` includes the user's department when set.
+
+Create requires `contactName` and at least one of `email` or `phone`. Optional
+fields are `company`, `jobTitle`, `source`, `value`, `notes`, and
+`assignedToId`. `email` is normalized to lowercase. Other fields are trimmed;
+empty optional strings are stored as `null`. New leads start in stage `NEW`.
+
+`PATCH /api/leads/:id` accepts only the editable lead fields. It rejects
+`stage`, `assignedToId`, and unknown fields with `422 VALIDATION_ERROR`. A lead
+must keep at least one contact method.
+
+#### Pipeline stages
+
+The exact stage values are:
+
+`NEW`, `CONTACTED`, `QUALIFIED`, `PROPOSAL`, `NEGOTIATION`, `WON`, `LOST`.
+
+`PATCH /api/leads/:id/stage` accepts `{ "stage": "PROPOSAL" }`. Moving to `WON`
+or `LOST` sets `closedAt`; moving back to an active stage clears it. Repeating
+the current stage is a no-op. Each real change appends a stage history entry.
+
+`PATCH /api/leads/:id/assignment` accepts
+`{ "assignedToId": "<user id>" }`. Repeating the current assignee is a no-op.
+Each real change appends an assignment history entry recording the previous
+assignee, new assignee, actor, and timestamp.
+
+`GET /api/leads/:id` returns stage and assignment history newest first.
+
+#### List query
+
+`GET /api/leads` supports:
+
+- `q` — case-insensitive search across contact name, email, phone, company, and job title.
+- `stage` — one of the pipeline stage values.
+- `source` — case-insensitive source match.
+- `assignedToId` — filter by assignee.
+- `unassigned=true` — only unassigned leads. Cannot be combined with `assignedToId`.
+- `sort` — `createdAt`, `updatedAt`, `value`, `contactName`, or `stage` (default `createdAt`).
+- `order` — `asc` or `desc` (default `desc`).
+- `page` and `limit` — same bounds as other list endpoints (defaults `1` and `20`).
+
+Responses return `{ leads, hasMore }`. Filters are applied on top of the
+caller's scope.
+
+`GET /api/leads/assignees` returns `{ assignees }` containing active
+`SALES_REP` users the caller may assign to, with `id`, `name`, `email`, and
+`department`.
+
+#### Duplicate handling
+
+Creating or updating a lead to match an existing lead's normalized email and
+company (case-insensitive) within the caller's scope returns
+`409 DUPLICATE_LEAD`. Leads with the same email but a different company, or the
+same company with a different email, are allowed.
+
+#### Lead errors
+
+| Status | Code                     | Meaning                                             |
+| ------ | ------------------------ | --------------------------------------------------- |
+| 401    | `UNAUTHENTICATED`        | Missing or invalid session                          |
+| 403    | `FORBIDDEN`              | Caller lacks the required permission                |
+| 403    | `ASSIGNMENT_NOT_ALLOWED` | Representative tried to assign another user         |
+| 403    | `ASSIGNEE_NOT_ALLOWED`   | Assignee is not an eligible representative in scope |
+| 404    | `LEAD_NOT_FOUND`         | Lead does not exist or is outside caller scope      |
+| 409    | `DUPLICATE_LEAD`         | Matching email and company already exist            |
+| 422    | `VALIDATION_ERROR`       | Invalid body, query, or route parameters            |
+
 ## Permissions
 
 Access checks use permissions stored in the database, so changes apply
