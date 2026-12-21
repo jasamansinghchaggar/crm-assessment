@@ -1,4 +1,8 @@
+import { z } from "zod"
+
 import { authenticatedRequest } from "@/lib/auth"
+
+const pageSchema = z.number().int().min(1).max(1_000_000)
 
 export function loadAssignableRoles(signal) {
   return authenticatedRequest("invitations/roles", { signal })
@@ -16,16 +20,23 @@ export async function loadUserEditOptions(signal) {
   return { roles, departments }
 }
 
-export function loadDepartments(signal, page = 1) {
-  return authenticatedRequest(`departments?page=${page}&limit=100`, { signal })
+export async function loadDepartments(signal, page = 1) {
+  return authenticatedRequest(
+    `departments?page=${pageSchema.parse(page)}&limit=100`,
+    { signal }
+  )
 }
 
-export function loadInvitations(signal, page) {
-  return authenticatedRequest(`invitations?page=${page}`, { signal })
+export async function loadInvitations(signal, page = 1) {
+  return authenticatedRequest(`invitations?page=${pageSchema.parse(page)}`, {
+    signal,
+  })
 }
 
-export function loadTeam(signal, page) {
-  return authenticatedRequest(`users?page=${page}`, { signal })
+export async function loadTeam(signal, page = 1) {
+  return authenticatedRequest(`users?page=${pageSchema.parse(page)}`, {
+    signal,
+  })
 }
 
 export function loadUserPermissions(id, signal) {

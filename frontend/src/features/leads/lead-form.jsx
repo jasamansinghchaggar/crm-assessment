@@ -84,7 +84,10 @@ const leadSchema = z
         { message: "Enter an amount like 12500.50." }
       ),
     notes: z.string().max(5000, "Use 5000 characters or fewer."),
-    assignedToId: z.string(),
+    assignedToId: z
+      .string()
+      .trim()
+      .min(1, "Select an assignee or leave the lead unassigned."),
   })
   .refine((values) => Boolean(values.email.trim() || values.phone.trim()), {
     message: "Add an email address or phone number.",
@@ -114,9 +117,7 @@ function AssigneeField({ control, error, onSessionEnded }) {
   if (result?.error) {
     return (
       <Field data-invalid>
-        <FieldError id="lead-assignee-error">
-          {result.error.message}
-        </FieldError>
+        <FieldError id="lead-assignee-error">{result.error.message}</FieldError>
       </Field>
     )
   }
@@ -346,7 +347,9 @@ function LeadFormContent({
               aria-describedby={errors.notes ? "lead-notes-error" : undefined}
               {...register("notes")}
             />
-            <FieldError id="lead-notes-error">{errors.notes?.message}</FieldError>
+            <FieldError id="lead-notes-error">
+              {errors.notes?.message}
+            </FieldError>
           </Field>
           {!lead && canAssign && (
             <AssigneeField

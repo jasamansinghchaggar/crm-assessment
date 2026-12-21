@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { IconArrowLeft, IconPencil } from "@tabler/icons-react"
 import { Link } from "react-router"
+import { z } from "zod"
 
 import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
@@ -31,6 +32,7 @@ import {
   loadLead,
 } from "@/features/leads/leads-api"
 import {
+  PIPELINE_STAGES,
   formatDate,
   formatDateTime,
   leadValue,
@@ -42,12 +44,13 @@ import {
 import { useLeadData } from "@/features/leads/use-lead-data"
 
 const NONE = "none"
+const stageSchema = z.enum(PIPELINE_STAGES, "Select a valid stage.")
 
 function Info({ label, value }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="wrap-anywhere text-sm">{value || "—"}</dd>
+      <dd className="text-sm wrap-anywhere">{value || "—"}</dd>
     </div>
   )
 }
@@ -70,11 +73,16 @@ function StageCard({ lead, onRefresh, onSessionEnded }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const stage = stageSchema.safeParse(selectedStage)
+    if (!stage.success) {
+      setError({ message: stage.error.issues[0].message })
+      return
+    }
     setError(null)
     setPending(true)
     try {
-      await changeLeadStage(lead.id, selectedStage)
-      notify(`Stage changed to ${stageBadge(selectedStage).label}.`)
+      await changeLeadStage(lead.id, stage.data)
+      notify(`Stage changed to ${stageBadge(stage.data).label}.`)
       onRefresh()
     } catch (submitError) {
       if (submitError.status === 401) onSessionEnded()
@@ -124,9 +132,7 @@ function StageCard({ lead, onRefresh, onSessionEnded }) {
           </div>
           <Button
             type="submit"
-            disabled={
-              pending || !selectedStage || selectedStage === lead.stage
-            }
+            disabled={pending || !selectedStage || selectedStage === lead.stage}
           >
             {pending && <Spinner data-icon="inline-start" aria-hidden="true" />}
             {pending ? "Updating…" : "Update stage"}
@@ -163,11 +169,21 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const assigneeId = z
+      .enum(
+        assignees.map(({ id }) => id),
+        "Select an eligible assignee."
+      )
+      .safeParse(selectedAssignee)
+    if (!assigneeId.success) {
+      setError({ message: assigneeId.error.issues[0].message })
+      return
+    }
     setError(null)
     setPending(true)
     try {
-      const assignee = assignees.find((entry) => entry.id === selectedAssignee)
-      await assignLead(lead.id, selectedAssignee)
+      const assignee = assignees.find((entry) => entry.id === assigneeId.data)
+      await assignLead(lead.id, assigneeId.data)
       notify(
         `Lead assigned to ${assignee?.name || assignee?.email || "the selected rep"}.`
       )
@@ -261,7 +277,11 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
   const canAssign = permissions.includes("leads:assign")
 
   const input = useMemo(() => ({ id: leadId }), [leadId])
-  const result = useLeadData(loadLead, { input, version: retry, onSessionEnded })
+  const result = useLeadData(loadLead, {
+    input,
+    version: retry,
+    onSessionEnded,
+  })
   const lead = result?.data?.lead
 
   function refresh() {
@@ -354,7 +374,7 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
                   <Separator />
                   <div className="flex flex-col gap-1">
                     <h3 className="text-sm font-medium">Notes</h3>
-                    <p className="wrap-anywhere text-sm whitespace-pre-wrap text-muted-foreground">
+                    <p className="text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground">
                       {lead.notes}
                     </p>
                   </div>

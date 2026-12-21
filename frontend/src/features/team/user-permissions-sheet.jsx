@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from "react"
+import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -54,7 +55,35 @@ function PermissionsForm({
       const changes = Object.entries(overrides)
         .filter(([, allowed]) => allowed !== undefined)
         .map(([permission, allowed]) => ({ permission, allowed }))
-      await saveUserPermissions(user.id, changes)
+      const permissions = data.catalog.map(({ name }) => name)
+      const result = z
+        .array(
+          z.strictObject({
+            permission: z.enum(permissions),
+            allowed: z.boolean(),
+          })
+        )
+        .max(permissions.length)
+        .refine(
+          (items) =>
+            new Set(items.map(({ permission }) => permission)).size ===
+            items.length,
+          "Specify each permission only once."
+        )
+        .refine(
+          (items) =>
+            items.every(
+              ({ permission, allowed }) =>
+                !allowed || actorPermissions.includes(permission)
+            ),
+          "You cannot grant permissions beyond your own."
+        )
+        .safeParse(changes)
+      if (!result.success) {
+        setError({ message: result.error.issues[0].message })
+        return
+      }
+      await saveUserPermissions(user.id, result.data)
       notify(`Permissions updated for ${user.name || user.email}.`)
       onClose()
     } catch (error) {
