@@ -154,6 +154,14 @@ export function changePassword(values) {
   })
 }
 
+export function updateProfile(values) {
+  return authenticatedRequest("auth/profile", {
+    method: "PATCH",
+    csrf: true,
+    body: values,
+  })
+}
+
 export async function listSessions(signal) {
   const { sessions } = await authenticatedRequest("auth/sessions", { signal })
   return sessions

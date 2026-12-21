@@ -8,6 +8,7 @@ import {
   refreshHandler,
   registerHandler,
   resetPasswordHandler,
+  updateProfileHandler,
 } from "@/controllers/auth.controller.js"
 import { authenticate } from "@/middleware/authenticate.js"
 import { csrfProtection } from "@/middleware/csrf.js"
@@ -19,6 +20,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  updateProfileSchema,
 } from "@/validators/auth.validator.js"
 import { sessionIdSchema } from "@/validators/session.validator.js"
 import {
@@ -44,6 +46,13 @@ router.post(
 router.post("/refresh", authRateLimiter, csrfProtection, refreshHandler)
 router.post("/logout", csrfProtection, logoutHandler)
 router.get("/me", authenticate, meHandler)
+router.patch(
+  "/profile",
+  authenticate,
+  csrfProtection,
+  validate({ body: updateProfileSchema }),
+  updateProfileHandler
+)
 router.post(
   "/forgot-password",
   authRateLimiter,

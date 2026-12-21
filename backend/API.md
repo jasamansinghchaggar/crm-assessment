@@ -82,6 +82,7 @@ Validation failures use HTTP 422 and include field-level details:
 | POST   | `/api/auth/refresh`         | Refresh cookie    | none                                                    |
 | POST   | `/api/auth/logout`          | Current session   | none                                                    |
 | GET    | `/api/auth/me`              | Authenticated     | none                                                    |
+| PATCH  | `/api/auth/profile`         | Authenticated     | `name` and/or `email`                                   |
 | POST   | `/api/auth/forgot-password` | Public            | `email`                                                 |
 | POST   | `/api/auth/reset-password`  | Valid reset token | `token`, `password`                                     |
 | PATCH  | `/api/auth/change-password` | Authenticated     | `currentPassword`, `newPassword`, `revokeOtherSessions` |
@@ -114,6 +115,11 @@ reset revokes all existing sessions.
 
 `change-password` requires the current password. `revokeOtherSessions`
 defaults to `true` and keeps the current session signed in.
+
+`profile` updates the caller's own `name` and/or `email`. The email is
+normalized to lowercase and rejected with `409 DUPLICATE_EMAIL` when another
+active user already has it; changing it clears the stored verification time.
+Other sessions stay signed in.
 
 ### Invitations
 

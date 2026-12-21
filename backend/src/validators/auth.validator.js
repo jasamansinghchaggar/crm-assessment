@@ -46,3 +46,18 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
   revokeOtherSessions: z.boolean().default(true),
 })
+
+export const updateProfileSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(100, "Name must be at most 100 characters")
+      .optional(),
+    email: emailSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "At least one field must be provided",
+  })

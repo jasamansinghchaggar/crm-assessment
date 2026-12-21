@@ -9,6 +9,7 @@ import { RegisterPage } from "@/features/auth/register-page"
 import { ResetPasswordPage } from "@/features/auth/reset-password-page"
 import { useAuthSession } from "@/features/auth/use-auth-session"
 import { getRoleDashboard } from "@/features/dashboard/dashboard-roles"
+import { profilePath } from "@/features/profile/profile-page"
 import { securityPath } from "@/features/security/security-page"
 
 const DashboardRoute = lazy(
@@ -16,8 +17,16 @@ const DashboardRoute = lazy(
 )
 
 function App() {
-  const { loading, user, error, signIn, signOut, resetPassword, clearSession } =
-    useAuthSession()
+  const {
+    loading,
+    user,
+    error,
+    signIn,
+    signOut,
+    resetPassword,
+    clearSession,
+    applyUser,
+  } = useAuthSession()
   const dashboard = getRoleDashboard(user?.role?.name)
   const home = user ? (dashboard?.path ?? "/dashboard") : "/login"
 
@@ -64,6 +73,26 @@ function App() {
         />
       </Route>
       <Route
+        path={profilePath}
+        element={
+          <Suspense
+            fallback={
+              <AppShell>
+                <p role="status">Loading dashboard…</p>
+              </AppShell>
+            }
+          >
+            <DashboardRoute
+              user={user}
+              dashboard={dashboard}
+              onSignOut={signOut}
+              onSessionEnded={clearSession}
+              onUserUpdated={applyUser}
+            />
+          </Suspense>
+        }
+      />
+      <Route
         path={securityPath}
         element={
           <Suspense
@@ -78,6 +107,7 @@ function App() {
               dashboard={dashboard}
               onSignOut={signOut}
               onSessionEnded={clearSession}
+              onUserUpdated={applyUser}
             />
           </Suspense>
         }
@@ -97,6 +127,7 @@ function App() {
               dashboard={dashboard}
               onSignOut={signOut}
               onSessionEnded={clearSession}
+              onUserUpdated={applyUser}
             />
           </Suspense>
         }

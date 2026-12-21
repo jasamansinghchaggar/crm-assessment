@@ -36,6 +36,12 @@ export function useAuthSession() {
     setSession({ loading: false, user: null, error: "" })
   }, [])
 
+  const applyUser = useCallback((updates) => {
+    setSession((current) =>
+      current.user ? { ...current, user: { ...current.user, ...updates } } : current
+    )
+  }, [])
+
   async function handleSignIn(values) {
     const user = await signIn(values)
     setSession({ loading: false, user, error: "" })
@@ -57,5 +63,6 @@ export function useAuthSession() {
     signOut: handleSignOut,
     resetPassword: handlePasswordReset,
     clearSession,
+    applyUser,
   }
 }

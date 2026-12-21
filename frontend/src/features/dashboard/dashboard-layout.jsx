@@ -23,8 +23,23 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SignOutAction } from "@/features/auth/sign-out-action"
 
+function groupLinks(links) {
+  const groups = []
+
+  for (const link of links) {
+    const label = link.group ?? "Workspace"
+    const existing = groups.find((group) => group.label === label)
+
+    if (existing) existing.items.push(link)
+    else groups.push({ label, items: [link] })
+  }
+
+  return groups
+}
+
 function DashboardSidebar({ dashboardLabel, links, activePath }) {
   const { setOpenMobile } = useSidebar()
+  const groups = groupLinks(links)
 
   return (
     <Sidebar variant="inset" collapsible="icon">
@@ -55,35 +70,37 @@ function DashboardSidebar({ dashboardLabel, links, activePath }) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <nav aria-label="Dashboard navigation">
-              <SidebarMenu>
-                {links.map(({ path, label, icon: Icon }) => (
-                  <SidebarMenuItem key={path}>
-                    <SidebarMenuButton
-                      isActive={path === activePath}
-                      tooltip={label}
-                      render={
-                        <Link
-                          to={path}
-                          aria-current={
-                            path === activePath ? "page" : undefined
-                          }
-                          onClick={() => setOpenMobile(false)}
-                        />
-                      }
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </nav>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {groups.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <nav aria-label={`${group.label} navigation`}>
+                <SidebarMenu>
+                  {group.items.map(({ path, label, icon: Icon }) => (
+                    <SidebarMenuItem key={path}>
+                      <SidebarMenuButton
+                        isActive={path === activePath}
+                        tooltip={label}
+                        render={
+                          <Link
+                            to={path}
+                            aria-current={
+                              path === activePath ? "page" : undefined
+                            }
+                            onClick={() => setOpenMobile(false)}
+                          />
+                        }
+                      >
+                        <Icon aria-hidden="true" />
+                        <span>{label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </nav>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

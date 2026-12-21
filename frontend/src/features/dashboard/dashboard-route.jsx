@@ -3,6 +3,7 @@ import {
   IconLayoutDashboard,
   IconMailPlus,
   IconShieldLock,
+  IconUserCircle,
   IconUserSearch,
   IconUsers,
 } from "@tabler/icons-react"
@@ -12,16 +13,21 @@ import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
 import { LeadDetail } from "@/features/leads/lead-detail"
 import { LeadsList } from "@/features/leads/leads-list"
+import { ProfilePage, profilePath } from "@/features/profile/profile-page"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
 import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
 import { TeamDirectory } from "@/features/team/team-directory"
+
+const WORKSPACE = "Workspace"
+const ACCOUNT = "Account"
 
 export default function DashboardRoute({
   user,
   dashboard,
   onSignOut,
   onSessionEnded,
+  onUserUpdated,
 }) {
   const { pathname } = useLocation()
 
@@ -30,13 +36,19 @@ export default function DashboardRoute({
   const home = dashboard?.path ?? "/dashboard"
   const permissions = user.permissions ?? []
   const links = [
-    { path: home, label: "Overview", icon: IconLayoutDashboard },
+    {
+      path: home,
+      label: "Overview",
+      icon: IconLayoutDashboard,
+      group: WORKSPACE,
+    },
     ...(dashboard && permissions.includes("leads:read")
       ? [
           {
             path: `${home}/leads`,
             label: "Leads",
             icon: IconUserSearch,
+            group: WORKSPACE,
             description: "Track new contacts through the pipeline.",
             Component: LeadsList,
           },
@@ -48,6 +60,7 @@ export default function DashboardRoute({
             path: `${home}/invitations`,
             label: "Invitations",
             icon: IconMailPlus,
+            group: WORKSPACE,
             description:
               "Send an invitation, review its status, or resend a link.",
             Component: InvitationsPanel,
@@ -60,6 +73,7 @@ export default function DashboardRoute({
             path: `${home}/team`,
             label: "Team directory",
             icon: IconUsers,
+            group: WORKSPACE,
             description: "Browse CRM team members, departments, and roles.",
             Component: TeamDirectory,
           },
@@ -71,6 +85,7 @@ export default function DashboardRoute({
             path: `${home}/departments`,
             label: "Departments",
             icon: IconBuilding,
+            group: WORKSPACE,
             description:
               "Create departments and keep team membership organized.",
             Component: DepartmentManager,
@@ -78,9 +93,18 @@ export default function DashboardRoute({
         ]
       : []),
     {
+      path: profilePath,
+      label: "Profile",
+      icon: IconUserCircle,
+      group: ACCOUNT,
+      description: "Update your name and email address.",
+      Component: ProfilePage,
+    },
+    {
       path: securityPath,
       label: "Account security",
       icon: IconShieldLock,
+      group: ACCOUNT,
       description: "Change your password or manage active sessions.",
       Component: SecurityPage,
     },
@@ -136,8 +160,10 @@ export default function DashboardRoute({
       {Component ? (
         <Component
           onSessionEnded={onSessionEnded}
+          onUserUpdated={onUserUpdated}
           permissions={permissions}
           currentUserId={user.id}
+          user={user}
           home={home}
         />
       ) : (
