@@ -4,7 +4,10 @@ import { THEMES, useTheme } from "@/components/theme-provider"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -25,6 +28,13 @@ function ThemeSwatch({ theme }) {
   )
 }
 
+const LIGHT_THEMES = THEMES.filter((theme) =>
+  ["light", "lavender"].includes(theme.value)
+)
+const DARK_THEMES = THEMES.filter((theme) =>
+  ["dark", "aubergine"].includes(theme.value)
+)
+
 export function ThemeToggle() {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const value = theme === "system" ? resolvedTheme : theme
@@ -42,12 +52,25 @@ export function ThemeToggle() {
         </span>
       </SelectTrigger>
       <SelectContent align="end" alignItemWithTrigger={false}>
-        {THEMES.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            <ThemeSwatch theme={option.value} />
-            <span>{option.label}</span>
-          </SelectItem>
-        ))}
+        <SelectGroup className="p-0">
+          <SelectLabel>Light</SelectLabel>
+          {LIGHT_THEMES.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              <ThemeSwatch theme={option.value} />
+              <span>{option.label}</span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+        <SelectSeparator />
+        <SelectGroup className="p-0">
+          <SelectLabel>Dark</SelectLabel>
+          {DARK_THEMES.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              <ThemeSwatch theme={option.value} />
+              <span>{option.label}</span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   )

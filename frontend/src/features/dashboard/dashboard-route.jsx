@@ -167,7 +167,7 @@ export default function DashboardRoute({
           home={home}
         />
       ) : (
-        <DashboardOverview links={links.slice(1)} />
+        <DashboardOverview links={links.slice(1)} onSessionEnded={onSessionEnded} />
       )}
     </DashboardLayout>
   )
