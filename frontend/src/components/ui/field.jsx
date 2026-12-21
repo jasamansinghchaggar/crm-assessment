@@ -1,11 +1,14 @@
 import { useMemo } from "react"
-import { cva } from "class-variance-authority"
+import { cva } from "class-variance-authority";
 import { cn } from "cn"
 
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 
-function FieldSet({ className, ...props }) {
+function FieldSet({
+  className,
+  ...props
+}) {
   return (
     <fieldset
       data-slot="field-set"
@@ -18,7 +21,11 @@ function FieldSet({ className, ...props }) {
   )
 }
 
-function FieldLegend({ className, variant = "legend", ...props }) {
+function FieldLegend({
+  className,
+  variant = "legend",
+  ...props
+}) {
   return (
     <legend
       data-slot="field-legend"
@@ -32,7 +39,10 @@ function FieldLegend({ className, variant = "legend", ...props }) {
   )
 }
 
-function FieldGroup({ className, ...props }) {
+function FieldGroup({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="field-group"
@@ -63,7 +73,11 @@ const fieldVariants = cva(
   }
 )
 
-function Field({ className, orientation = "vertical", ...props }) {
+function Field({
+  className,
+  orientation = "vertical",
+  ...props
+}) {
   return (
     <div
       role="group"
@@ -75,7 +89,10 @@ function Field({ className, orientation = "vertical", ...props }) {
   )
 }
 
-function FieldContent({ className, ...props }) {
+function FieldContent({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="field-content"
@@ -88,7 +105,10 @@ function FieldContent({ className, ...props }) {
   )
 }
 
-function FieldLabel({ className, ...props }) {
+function FieldLabel({
+  className,
+  ...props
+}) {
   return (
     <Label
       data-slot="field-label"
@@ -102,7 +122,10 @@ function FieldLabel({ className, ...props }) {
   )
 }
 
-function FieldTitle({ className, ...props }) {
+function FieldTitle({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="field-label"
@@ -115,7 +138,10 @@ function FieldTitle({ className, ...props }) {
   )
 }
 
-function FieldDescription({ className, ...props }) {
+function FieldDescription({
+  className,
+  ...props
+}) {
   return (
     <p
       data-slot="field-description"
@@ -130,7 +156,11 @@ function FieldDescription({ className, ...props }) {
   )
 }
 
-function FieldSeparator({ children, className, ...props }) {
+function FieldSeparator({
+  children,
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="field-separator"
@@ -154,7 +184,12 @@ function FieldSeparator({ children, className, ...props }) {
   )
 }
 
-function FieldError({ className, children, errors, ...props }) {
+function FieldError({
+  className,
+  children,
+  errors,
+  ...props
+}) {
   const content = useMemo(() => {
     if (children) {
       return children

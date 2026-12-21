@@ -12,7 +12,7 @@ export function DashboardOverview({ links }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {links.map(({ path, label, description, icon: Icon }) => (
-        <Card key={path}>
+        <Card key={path} className={"justify-between"}>
           <CardHeader>
             <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
             <h2 className="text-lg leading-7 font-medium">{label}</h2>

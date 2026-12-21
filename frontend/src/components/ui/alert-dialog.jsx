@@ -1,25 +1,35 @@
+import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 
-function AlertDialog({ ...props }) {
+function AlertDialog({
+  ...props
+}) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
 }
 
-function AlertDialogTrigger({ ...props }) {
+function AlertDialogTrigger({
+  ...props
+}) {
   return (
     <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />
   )
 }
 
-function AlertDialogPortal({ ...props }) {
+function AlertDialogPortal({
+  ...props
+}) {
   return (
     <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
   )
 }
 
-function AlertDialogOverlay({ className, ...props }) {
+function AlertDialogOverlay({
+  className,
+  ...props
+}) {
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
@@ -32,7 +42,11 @@ function AlertDialogOverlay({ className, ...props }) {
   )
 }
 
-function AlertDialogContent({ className, size = "default", ...props }) {
+function AlertDialogContent({
+  className,
+  size = "default",
+  ...props
+}) {
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -49,7 +63,10 @@ function AlertDialogContent({ className, size = "default", ...props }) {
   )
 }
 
-function AlertDialogHeader({ className, ...props }) {
+function AlertDialogHeader({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="alert-dialog-header"
@@ -62,7 +79,10 @@ function AlertDialogHeader({ className, ...props }) {
   )
 }
 
-function AlertDialogFooter({ className, ...props }) {
+function AlertDialogFooter({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="alert-dialog-footer"
@@ -75,7 +95,10 @@ function AlertDialogFooter({ className, ...props }) {
   )
 }
 
-function AlertDialogMedia({ className, ...props }) {
+function AlertDialogMedia({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="alert-dialog-media"
@@ -88,7 +111,10 @@ function AlertDialogMedia({ className, ...props }) {
   )
 }
 
-function AlertDialogTitle({ className, ...props }) {
+function AlertDialogTitle({
+  className,
+  ...props
+}) {
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
@@ -101,7 +127,10 @@ function AlertDialogTitle({ className, ...props }) {
   )
 }
 
-function AlertDialogDescription({ className, ...props }) {
+function AlertDialogDescription({
+  className,
+  ...props
+}) {
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
@@ -114,7 +143,10 @@ function AlertDialogDescription({ className, ...props }) {
   )
 }
 
-function AlertDialogAction({ className, ...props }) {
+function AlertDialogAction({
+  className,
+  ...props
+}) {
   return (
     <Button
       data-slot="alert-dialog-action"

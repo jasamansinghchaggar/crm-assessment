@@ -1,26 +1,40 @@
+"use client"
+
+import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { IconX } from "@tabler/icons-react"
 
-function Sheet({ ...props }) {
+function Sheet({
+  ...props
+}) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
 
-function SheetTrigger({ ...props }) {
+function SheetTrigger({
+  ...props
+}) {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
 }
 
-function SheetClose({ ...props }) {
+function SheetClose({
+  ...props
+}) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
-function SheetPortal({ ...props }) {
+function SheetPortal({
+  ...props
+}) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
 
-function SheetOverlay({ className, ...props }) {
+function SheetOverlay({
+  className,
+  ...props
+}) {
   return (
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
@@ -64,7 +78,8 @@ function SheetContent({
               />
             }
           >
-            <IconX />
+            <IconX
+            />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}
@@ -73,7 +88,10 @@ function SheetContent({
   )
 }
 
-function SheetHeader({ className, ...props }) {
+function SheetHeader({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="sheet-header"
@@ -83,7 +101,10 @@ function SheetHeader({ className, ...props }) {
   )
 }
 
-function SheetFooter({ className, ...props }) {
+function SheetFooter({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="sheet-footer"
@@ -93,7 +114,10 @@ function SheetFooter({ className, ...props }) {
   )
 }
 
-function SheetTitle({ className, ...props }) {
+function SheetTitle({
+  className,
+  ...props
+}) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
@@ -106,7 +130,10 @@ function SheetTitle({ className, ...props }) {
   )
 }
 
-function SheetDescription({ className, ...props }) {
+function SheetDescription({
+  className,
+  ...props
+}) {
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"

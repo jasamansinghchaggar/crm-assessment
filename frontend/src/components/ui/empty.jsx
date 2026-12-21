@@ -1,7 +1,10 @@
-import { cva } from "class-variance-authority"
+import { cva } from "class-variance-authority";
 import { cn } from "cn"
 
-function Empty({ className, ...props }) {
+function Empty({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="empty"
@@ -14,7 +17,10 @@ function Empty({ className, ...props }) {
   )
 }
 
-function EmptyHeader({ className, ...props }) {
+function EmptyHeader({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="empty-header"
@@ -39,7 +45,11 @@ const emptyMediaVariants = cva(
   }
 )
 
-function EmptyMedia({ className, variant = "default", ...props }) {
+function EmptyMedia({
+  className,
+  variant = "default",
+  ...props
+}) {
   return (
     <div
       data-slot="empty-icon"
@@ -50,7 +60,10 @@ function EmptyMedia({ className, variant = "default", ...props }) {
   )
 }
 
-function EmptyTitle({ className, ...props }) {
+function EmptyTitle({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="empty-title"
@@ -63,7 +76,10 @@ function EmptyTitle({ className, ...props }) {
   )
 }
 
-function EmptyDescription({ className, ...props }) {
+function EmptyDescription({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="empty-description"
@@ -76,7 +92,10 @@ function EmptyDescription({ className, ...props }) {
   )
 }
 
-function EmptyContent({ className, ...props }) {
+function EmptyContent({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="empty-content"

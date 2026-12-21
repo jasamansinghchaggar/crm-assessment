@@ -1,6 +1,9 @@
 import { cn } from "cn"
 
-function Skeleton({ className, ...props }) {
+function Skeleton({
+  className,
+  ...props
+}) {
   return (
     <div
       data-slot="skeleton"
