@@ -97,7 +97,7 @@ export default function DashboardRoute({
       label: "Profile",
       icon: IconUserCircle,
       group: ACCOUNT,
-      description: "Update your name and email address.",
+      description: "Update the name shown across the CRM.",
       Component: ProfilePage,
     },
     {

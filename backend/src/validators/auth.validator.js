@@ -53,11 +53,6 @@ export const updateProfileSchema = z
       .string()
       .trim()
       .min(1, "Name is required")
-      .max(100, "Name must be at most 100 characters")
-      .optional(),
-    email: emailSchema.optional(),
+      .max(100, "Name must be at most 100 characters"),
   })
   .strict()
-  .refine((data) => Object.values(data).some((value) => value !== undefined), {
-    message: "At least one field must be provided",
-  })

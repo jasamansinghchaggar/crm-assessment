@@ -113,7 +113,7 @@ export async function resetPasswordHandler(req, res) {
 export async function updateProfileHandler(req, res) {
   const user = await updateProfile({
     userId: req.auth.user.id,
-    ...req.body,
+    name: req.body.name,
   })
 
   sendSuccess(res, { message: "Profile updated", data: { user } })

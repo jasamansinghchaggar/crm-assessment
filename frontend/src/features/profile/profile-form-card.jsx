@@ -12,11 +12,16 @@ import {
   CardHeader,
 } from "@/components/ui/card"
 import {
+  Field,
+  FieldDescription,
+  FieldTitle,
+} from "@/components/ui/field"
+import {
   AuthField,
   AuthFormError,
   AuthSubmitButton,
 } from "@/features/auth/auth-form-fields"
-import { emailSchema, showSubmitError } from "@/features/auth/auth-validation"
+import { showSubmitError } from "@/features/auth/auth-validation"
 import { updateProfile } from "@/lib/auth"
 
 const schema = z.object({
@@ -25,7 +30,6 @@ const schema = z.object({
     .trim()
     .min(1, "Enter your name.")
     .max(100, "Use 100 characters or fewer."),
-  email: emailSchema,
 })
 
 export function ProfileFormCard({ user, onUserUpdated, onSessionEnded }) {
@@ -42,15 +46,14 @@ export function ProfileFormCard({ user, onUserUpdated, onSessionEnded }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: user.name ?? "",
-      email: user.email ?? "",
     },
   })
 
-  async function submit(values) {
+  async function submit({ name }) {
     setNotice("")
     try {
-      const { user: updated } = await updateProfile(values)
-      reset(values)
+      const { user: updated } = await updateProfile({ name })
+      reset({ name })
       onUserUpdated(updated)
       setNotice("Profile updated.")
     } catch (error) {
@@ -59,7 +62,7 @@ export function ProfileFormCard({ user, onUserUpdated, onSessionEnded }) {
         return
       }
       showSubmitError(error, {
-        fields: ["name", "email"],
+        fields: ["name"],
         setError,
         setFocus,
       })
@@ -71,7 +74,7 @@ export function ProfileFormCard({ user, onUserUpdated, onSessionEnded }) {
       <CardHeader>
         <h2 className="font-heading text-2xl leading-8">Profile</h2>
         <CardDescription>
-          Update the name and email address shown across the CRM.
+          Update the name shown across the CRM.
         </CardDescription>
       </CardHeader>
       <form
@@ -95,16 +98,13 @@ export function ProfileFormCard({ user, onUserUpdated, onSessionEnded }) {
               error={errors.name}
               required
             />
-            <AuthField
-              {...register("email")}
-              id={`${id}-email`}
-              label="Email"
-              type="email"
-              autoComplete="email"
-              error={errors.email}
-              required
-              description="Used to sign in. Other members see this address."
-            />
+            <Field>
+              <FieldTitle>Email</FieldTitle>
+              <p className="wrap-anywhere text-sm">{user.email}</p>
+              <FieldDescription>
+                Your sign-in address. It cannot be changed.
+              </FieldDescription>
+            </Field>
           </div>
         </CardContent>
         <CardFooter>

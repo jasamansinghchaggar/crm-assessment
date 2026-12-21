@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { randomUUID } from "node:crypto"
 import { after, before, beforeEach, describe, it } from "node:test"
 import {
   closeDatabase,
@@ -22,7 +21,7 @@ beforeEach(() => resetRateLimits())
 after(() => closeDatabase())
 
 describe("profile", () => {
-  it("updates the caller's name and email", async () => {
+  it("updates the caller's name", async () => {
     const user = await createUser({ password: PASSWORD, name: "Old Name" })
     const { client, csrf } = await loginAgent({
       email: user.email,
@@ -32,40 +31,23 @@ describe("profile", () => {
     const res = await client
       .patch("/api/auth/profile")
       .set("x-csrf-token", csrf)
-      .send({ name: "New Name", email: "new.address@example.com" })
+      .send({ name: "New Name" })
 
     assert.equal(res.status, 200)
     assert.equal(res.body.message, "Profile updated")
     assert.equal(res.body.data.user.name, "New Name")
-    assert.equal(res.body.data.user.email, "new.address@example.com")
+    assert.equal(res.body.data.user.email, user.email)
     assert.equal(res.body.data.user.passwordHash, undefined)
 
     const stored = await prisma.user.findUnique({ where: { id: user.id } })
     assert.equal(stored.name, "New Name")
-    assert.equal(stored.email, "new.address@example.com")
+    assert.equal(stored.email, user.email)
 
     assert.equal((await client.get("/api/auth/me")).status, 200)
   })
 
-  it("normalizes a mixed-case email before storing it", async () => {
-    const user = await createUser({ password: PASSWORD })
-    const { client, csrf } = await loginAgent({
-      email: user.email,
-      password: PASSWORD,
-    })
-    const target = `Mixed.Case.${randomUUID()}@Example.COM`
-
-    const res = await client
-      .patch("/api/auth/profile")
-      .set("x-csrf-token", csrf)
-      .send({ email: `  ${target}  ` })
-
-    assert.equal(res.status, 200)
-    assert.equal(res.body.data.user.email, target.toLowerCase())
-  })
-
-  it("accepts the current email without a duplicate conflict", async () => {
-    const user = await createUser({ password: PASSWORD })
+  it("keeps the name unchanged when the same value is sent", async () => {
+    const user = await createUser({ password: PASSWORD, name: "Same Name" })
     const { client, csrf } = await loginAgent({
       email: user.email,
       password: PASSWORD,
@@ -74,13 +56,13 @@ describe("profile", () => {
     const res = await client
       .patch("/api/auth/profile")
       .set("x-csrf-token", csrf)
-      .send({ name: "Renamed", email: user.email })
+      .send({ name: "Same Name" })
 
     assert.equal(res.status, 200)
-    assert.equal(res.body.data.user.email, user.email)
+    assert.equal(res.body.data.user.name, "Same Name")
   })
 
-  it("rejects an email another account already uses", async () => {
+  it("refuses to change the email address", async () => {
     const user = await createUser({ password: PASSWORD })
     const other = await createUser({ password: PASSWORD })
     const { client, csrf } = await loginAgent({
@@ -91,34 +73,17 @@ describe("profile", () => {
     const res = await client
       .patch("/api/auth/profile")
       .set("x-csrf-token", csrf)
-      .send({ email: other.email })
+      .send({ name: "Renamed", email: other.email })
 
-    assert.equal(res.status, 409)
-    assert.equal(res.body.error.code, "DUPLICATE_EMAIL")
+    assert.equal(res.status, 422)
+    assert.equal(res.body.error.code, "VALIDATION_ERROR")
 
     const stored = await prisma.user.findUnique({ where: { id: user.id } })
     assert.equal(stored.email, user.email)
+    assert.equal(stored.name, user.name)
   })
 
-  it("clears the verification time when the email changes", async () => {
-    const user = await createUser({ password: PASSWORD })
-    assert.ok(user.emailVerifiedAt)
-
-    const { client, csrf } = await loginAgent({
-      email: user.email,
-      password: PASSWORD,
-    })
-
-    await client
-      .patch("/api/auth/profile")
-      .set("x-csrf-token", csrf)
-      .send({ email: "changed@example.com" })
-
-    const stored = await prisma.user.findUnique({ where: { id: user.id } })
-    assert.equal(stored.emailVerifiedAt, null)
-  })
-
-  it("rejects an invalid email and an empty name", async () => {
+  it("refuses an email that is not in use as well", async () => {
     const user = await createUser({ password: PASSWORD })
     const { client, csrf } = await loginAgent({
       email: user.email,
@@ -128,17 +93,32 @@ describe("profile", () => {
     const res = await client
       .patch("/api/auth/profile")
       .set("x-csrf-token", csrf)
-      .send({ name: "   ", email: "not-an-email" })
+      .send({ email: "brand-new@example.com" })
+
+    assert.equal(res.status, 422)
+
+    const stored = await prisma.user.findUnique({ where: { id: user.id } })
+    assert.equal(stored.email, user.email)
+  })
+
+  it("rejects an empty name", async () => {
+    const user = await createUser({ password: PASSWORD })
+    const { client, csrf } = await loginAgent({
+      email: user.email,
+      password: PASSWORD,
+    })
+
+    const res = await client
+      .patch("/api/auth/profile")
+      .set("x-csrf-token", csrf)
+      .send({ name: "   " })
 
     assert.equal(res.status, 422)
     assert.equal(res.body.error.code, "VALIDATION_ERROR")
-
-    const fields = res.body.error.details.map((detail) => detail.field)
-    assert.ok(fields.includes("name"))
-    assert.ok(fields.includes("email"))
+    assert.equal(res.body.error.details[0].field, "name")
   })
 
-  it("requires at least one field", async () => {
+  it("requires a name", async () => {
     const user = await createUser({ password: PASSWORD })
     const { client, csrf } = await loginAgent({
       email: user.email,
@@ -151,9 +131,10 @@ describe("profile", () => {
       .send({})
 
     assert.equal(res.status, 422)
+    assert.equal(res.body.error.details[0].field, "name")
   })
 
-  it("refuses fields outside name and email", async () => {
+  it("refuses fields outside name", async () => {
     const user = await createUser({ password: PASSWORD })
     const { client, csrf } = await loginAgent({
       email: user.email,
@@ -163,7 +144,7 @@ describe("profile", () => {
     const res = await client
       .patch("/api/auth/profile")
       .set("x-csrf-token", csrf)
-      .send({ role: "ADMIN", status: "ACTIVE" })
+      .send({ name: "Admin", role: "ADMIN", status: "ACTIVE" })
 
     assert.equal(res.status, 422)
 
@@ -172,6 +153,7 @@ describe("profile", () => {
       include: { role: true },
     })
     assert.equal(stored.role.name, "SALES_REP")
+    assert.equal(stored.name, user.name)
   })
 
   it("requires authentication", async () => {

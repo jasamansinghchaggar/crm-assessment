@@ -213,7 +213,7 @@ export async function resetPassword({ token, password }) {
   })
 }
 
-export async function updateProfile({ userId, name, email }) {
+export async function updateProfile({ userId, name }) {
   const user = await prisma.user.findUnique({ where: { id: userId } })
 
   if (!user) {
@@ -223,33 +223,8 @@ export async function updateProfile({ userId, name, email }) {
     })
   }
 
-  const data = {}
-
-  if (name !== undefined) data.name = name
-
-  if (email !== undefined) {
-    const normalized = normalizeEmail(email)
-
-    if (normalized !== user.email) {
-      const existing = await prisma.user.findFirst({
-        where: { id: { not: userId }, email: normalized, deletedAt: null },
-        select: { id: true },
-      })
-
-      if (existing) {
-        throw new AppError("That email address is already in use", {
-          status: 409,
-          code: "DUPLICATE_EMAIL",
-        })
-      }
-
-      data.email = normalized
-      data.emailVerifiedAt = null
-    }
-  }
-
-  if (Object.keys(data).length > 0) {
-    await prisma.user.update({ where: { id: userId }, data })
+  if (name !== user.name) {
+    await prisma.user.update({ where: { id: userId }, data: { name } })
   }
 
   return sanitizeUser(await findUserWithAccess({ id: userId }))
