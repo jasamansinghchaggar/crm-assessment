@@ -36,12 +36,12 @@ export function ThemeToggle() {
         size="sm"
         className="w-auto min-w-0 gap-2"
       >
-        <IconPalette aria-hidden="true" className="size-4 text-muted-foreground" />
-        <span className="hidden sm:inline">
+        <IconPalette aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="hidden sm:inline-flex">
           <SelectValue />
         </span>
       </SelectTrigger>
-      <SelectContent align="end" alignItemWithTrigger={false} className="min-w-36">
+      <SelectContent align="end" alignItemWithTrigger={false}>
         {THEMES.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             <ThemeSwatch theme={option.value} />
