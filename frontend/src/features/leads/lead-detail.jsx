@@ -34,6 +34,7 @@ import {
   formatDate,
   formatDateTime,
   leadValue,
+  sourceLabel,
   stageBadge,
   stageItems,
   userLabel,
@@ -339,7 +340,7 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
                 <Info label="Phone" value={lead.phone} />
                 <Info label="Company" value={lead.company} />
                 <Info label="Job title" value={lead.jobTitle} />
-                <Info label="Source" value={lead.source} />
+                <Info label="Source" value={sourceLabel(lead.source)} />
                 <Info label="Value" value={leadValue(lead.value)} />
                 <Info label="Assignee" value={userLabel(lead.assignedTo)} />
                 <Info

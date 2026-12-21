@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { IconLayoutGrid, IconList, IconPlus } from "@tabler/icons-react"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import {
@@ -14,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -44,8 +46,23 @@ import {
 import { TeamListState } from "@/features/team/team-list-controls"
 import { useTeamData } from "@/features/team/use-team-data"
 
+function DepartmentActions({ department, onEdit, onDelete }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" onClick={() => onEdit(department)}>
+        Edit
+      </Button>
+      <Button size="sm" variant="destructive" onClick={() => onDelete(department)}>
+        Delete
+      </Button>
+    </div>
+  )
+}
+
 export function DepartmentManager({ onSessionEnded }) {
   const [version, setVersion] = useState(0)
+  const [view, setView] = useState("table")
+  const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [deletePending, setDeletePending] = useState(false)
@@ -67,6 +84,7 @@ export function DepartmentManager({ onSessionEnded }) {
     try {
       const { department } = await createDepartment(values)
       setNotice(`Department "${department.name}" created.`)
+      setCreating(false)
       refresh()
     } catch (error) {
       if (error.status === 401) onSessionEnded()
@@ -106,6 +124,11 @@ export function DepartmentManager({ onSessionEnded }) {
     }
   }
 
+  function openDelete(department) {
+    setDeleteError(null)
+    setDeleting(department)
+  }
+
   return (
     <Card className="min-w-0">
       <CardHeader>
@@ -114,29 +137,50 @@ export function DepartmentManager({ onSessionEnded }) {
           Create departments and assign team members so managers have a clear
           team scope.
         </CardDescription>
+        <CardAction>
+          <Button
+            onClick={() => {
+              setNotice("")
+              setCreating(true)
+            }}
+          >
+            <IconPlus aria-hidden="true" data-icon="inline-start" />
+            Create department
+          </Button>
+        </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+      <CardContent className="flex flex-col gap-4">
         {notice && (
           <Alert role="status">
             <AlertTitle>{notice}</AlertTitle>
           </Alert>
         )}
-        <div className="rounded-lg border p-4">
-          <h3 className="mb-3 text-sm font-medium">Add a department</h3>
-          <DepartmentForm
-            idPrefix="department-create"
-            resetOnSuccess
-            submitLabel="Create department"
-            pendingLabel="Creating department…"
-            onSubmit={handleCreate}
-          />
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant={view === "table" ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label="Table view"
+            aria-pressed={view === "table"}
+            onClick={() => setView("table")}
+          >
+            <IconList aria-hidden="true" />
+          </Button>
+          <Button
+            variant={view === "grid" ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label="Grid view"
+            aria-pressed={view === "grid"}
+            onClick={() => setView("grid")}
+          >
+            <IconLayoutGrid aria-hidden="true" />
+          </Button>
         </div>
         <TeamListState
           result={result}
           empty="No departments yet."
           retry={refresh}
         >
-          {departments?.length > 0 && (
+          {departments?.length > 0 && view === "table" && (
             <Table aria-label="Departments">
               <TableHeader>
                 <TableRow>
@@ -155,33 +199,73 @@ export function DepartmentManager({ onSessionEnded }) {
                     <TableCell>{department.description || "—"}</TableCell>
                     <TableCell>{department.memberCount}</TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setEditing(department)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => {
-                            setDeleteError(null)
-                            setDeleting(department)
-                          }}
-                        >
-                          Delete
-                        </Button>
-                      </div>
+                      <DepartmentActions
+                        department={department}
+                        onEdit={setEditing}
+                        onDelete={openDelete}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
+          {departments?.length > 0 && view === "grid" && (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {departments.map((department) => (
+                <div
+                  key={department.id}
+                  className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="truncate font-medium">{department.name}</h3>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {department.description || "No description"}
+                      </p>
+                    </div>
+                    <p className="bg-muted shrink-0 rounded-md px-2 py-1 text-xs font-medium">
+                      {department.memberCount}{" "}
+                      {department.memberCount === 1 ? "member" : "members"}
+                    </p>
+                  </div>
+                  <DepartmentActions
+                    department={department}
+                    onEdit={setEditing}
+                    onDelete={openDelete}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </TeamListState>
       </CardContent>
+
+      <Sheet
+        open={creating}
+        onOpenChange={(open) => {
+          if (!open) setCreating(false)
+        }}
+      >
+        <SheetContent side="right" className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Create department</SheetTitle>
+            <SheetDescription>
+              Add a department to organize team members.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="px-4">
+            <DepartmentForm
+              idPrefix="department-create"
+              resetOnSuccess
+              submitLabel="Create department"
+              pendingLabel="Creating department…"
+              onCancel={() => setCreating(false)}
+              onSubmit={handleCreate}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Sheet
         open={!!editing}

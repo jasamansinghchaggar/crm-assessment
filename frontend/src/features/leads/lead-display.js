@@ -8,6 +8,41 @@ export const PIPELINE_STAGES = [
   "LOST",
 ]
 
+export const LEAD_SOURCES = [
+  "WEBSITE",
+  "REFERRAL",
+  "SOCIAL_MEDIA",
+  "EMAIL_CAMPAIGN",
+  "COLD_CALL",
+  "OUTBOUND",
+  "EVENT",
+  "ADVERTISEMENT",
+  "PARTNER",
+  "OTHER",
+]
+
+const SOURCE_LABELS = {
+  WEBSITE: "Website",
+  REFERRAL: "Referral",
+  SOCIAL_MEDIA: "Social media",
+  EMAIL_CAMPAIGN: "Email campaign",
+  COLD_CALL: "Cold call",
+  OUTBOUND: "Outbound",
+  EVENT: "Event",
+  ADVERTISEMENT: "Advertisement",
+  PARTNER: "Partner",
+  OTHER: "Other",
+}
+
+export function sourceLabel(source) {
+  return SOURCE_LABELS[source] ?? source ?? "—"
+}
+
+export const sourceItems = LEAD_SOURCES.map((source) => ({
+  label: sourceLabel(source),
+  value: source,
+}))
+
 const stages = new Map([
   [
     "NEW",

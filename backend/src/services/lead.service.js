@@ -184,7 +184,7 @@ export async function listLeads(actor, query) {
     })
   }
   if (stage) filters.push({ stage })
-  if (source) filters.push({ source: { equals: source, mode: "insensitive" } })
+  if (source) filters.push({ source })
   if (assignedToId) filters.push({ assignedToId })
   if (unassigned === true) filters.push({ assignedToId: null })
 

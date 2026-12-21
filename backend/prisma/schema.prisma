@@ -24,6 +24,19 @@ enum PipelineStage {
   LOST
 }
 
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  SOCIAL_MEDIA
+  EMAIL_CAMPAIGN
+  COLD_CALL
+  OUTBOUND
+  EVENT
+  ADVERTISEMENT
+  PARTNER
+  OTHER
+}
+
 model Department {
   id          String   @id @default(cuid())
   name        String   @unique
@@ -166,7 +179,7 @@ model Lead {
   phone       String?
   company     String?
   jobTitle    String?
-  source      String?
+  source      LeadSource?
   stage       PipelineStage @default(NEW)
   value       Decimal?      @db.Decimal(14, 2)
   notes       String?

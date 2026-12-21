@@ -2,7 +2,6 @@ import { IconAddressBook } from "@tabler/icons-react"
 import { useEffect, useRef } from "react"
 import { Link } from "react-router"
 
-import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
@@ -141,7 +140,6 @@ export function DashboardLayout({
               <span className="text-sm font-medium">{dashboardLabel}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ThemeToggle />
               <SignOutAction onSignOut={onSignOut} />
             </div>
           </header>

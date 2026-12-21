@@ -39,6 +39,8 @@ import {
   formatDate,
   leadSortItems,
   leadValue,
+  sourceItems,
+  sourceLabel,
   stageBadge,
   stageItems,
   userLabel,
@@ -96,14 +98,13 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
   const [editing, setEditing] = useState(null)
 
   const [searchInput, setSearchInput] = useState("")
-  const [sourceInput, setSourceInput] = useState("")
   const [stage, setStage] = useState(ALL)
+  const [source, setSource] = useState(ALL)
   const [assignee, setAssignee] = useState(ALL)
   const [sort, setSort] = useState("createdAt")
   const [order, setOrder] = useState("desc")
 
   const q = useDebounced(searchInput).trim().slice(0, 120)
-  const source = useDebounced(sourceInput).trim().slice(0, 80)
 
   const canCreate = permissions.includes("leads:create")
   const canUpdate = permissions.includes("leads:update")
@@ -128,7 +129,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
       page,
       q: q || undefined,
       stage: stage === ALL ? undefined : stage,
-      source: source || undefined,
+      source: source === ALL ? undefined : source,
       assignedToId:
         assignee === ALL || assignee === UNASSIGNED ? undefined : assignee,
       unassigned: assignee === UNASSIGNED ? true : undefined,
@@ -163,6 +164,10 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
   const stageFilterItems = [
     { label: "All stages", value: ALL },
     ...stageItems,
+  ]
+  const sourceFilterItems = [
+    { label: "All sources", value: ALL },
+    ...sourceItems,
   ]
   const assigneeItems = [
     { label: "All leads", value: ALL },
@@ -215,20 +220,16 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
               }}
             />
           </div>
-          <div className="flex min-w-40 flex-col gap-1">
-            <label htmlFor="lead-source-filter" className="text-sm font-medium">
-              Source
-            </label>
-            <Input
-              id="lead-source-filter"
-              placeholder="Any source"
-              value={sourceInput}
-              onChange={(event) => {
-                setSourceInput(event.target.value)
-                resetPage()
-              }}
-            />
-          </div>
+          <FilterSelect
+            id="lead-source-filter"
+            label="Source"
+            value={source}
+            onChange={(value) => {
+              setSource(value)
+              resetPage()
+            }}
+            items={sourceFilterItems}
+          />
           <FilterSelect
             id="lead-stage-filter"
             label="Stage"
@@ -328,7 +329,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
                           {leadValue(lead.value)}
                         </TableCell>
                         <TableCell>{userLabel(lead.assignedTo)}</TableCell>
-                        <TableCell>{lead.source || "—"}</TableCell>
+                        <TableCell>{sourceLabel(lead.source)}</TableCell>
                         <TableCell>{formatDate(lead.updatedAt)}</TableCell>
                         {canUpdate && (
                           <TableCell>

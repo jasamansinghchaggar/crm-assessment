@@ -39,6 +39,7 @@ import {
   loadAssignees,
   updateLead,
 } from "@/features/leads/leads-api"
+import { LEAD_SOURCES, sourceItems } from "@/features/leads/lead-display"
 import { useLeadData } from "@/features/leads/use-lead-data"
 
 const NONE = "none"
@@ -74,7 +75,7 @@ const leadSchema = z
       ),
     company: z.string().max(160, "Use 160 characters or fewer."),
     jobTitle: z.string().max(120, "Use 120 characters or fewer."),
-    source: z.string().max(80, "Use 80 characters or fewer."),
+    source: z.enum(LEAD_SOURCES).nullable().optional(),
     value: z
       .string()
       .refine(
@@ -200,7 +201,7 @@ function LeadFormContent({
       phone: lead?.phone ?? "",
       company: lead?.company ?? "",
       jobTitle: lead?.jobTitle ?? "",
-      source: lead?.source ?? "",
+      source: lead?.source ?? null,
       value: lead?.value ?? "",
       notes: lead?.notes ?? "",
       assignedToId: NONE,
@@ -214,7 +215,7 @@ function LeadFormContent({
       phone: values.phone.trim() || null,
       company: values.company.trim() || null,
       jobTitle: values.jobTitle.trim() || null,
-      source: values.source.trim() || null,
+      source: values.source || null,
       value: values.value.trim() || null,
       notes: values.notes.trim() || null,
     }
@@ -291,14 +292,42 @@ function LeadFormContent({
             autoComplete="off"
             error={errors.jobTitle}
           />
-          <AuthField
-            {...register("source")}
-            id="lead-source"
-            label="Source"
-            autoComplete="off"
-            description="For example Referral, Inbound or Outbound."
-            error={errors.source}
-          />
+          <Field data-invalid={!!errors.source}>
+            <FieldLabel htmlFor="lead-source">Source</FieldLabel>
+            <Controller
+              name="source"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? "__none__"}
+                  onValueChange={(value) =>
+                    field.onChange(value === "__none__" ? null : value)
+                  }
+                >
+                  <SelectTrigger
+                    id="lead-source"
+                    aria-invalid={!!errors.source}
+                    aria-describedby={
+                      errors.source ? "lead-source-error" : undefined
+                    }
+                  >
+                    <SelectValue placeholder="Select a source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">No source</SelectItem>
+                    {sourceItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <FieldError id="lead-source-error">
+              {errors.source?.message}
+            </FieldError>
+          </Field>
           <AuthField
             {...register("value")}
             id="lead-value"

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { LEAD_SORT_FIELDS, PIPELINE_STAGES } from "@/constants/lead.js"
+import { LEAD_SORT_FIELDS, LEAD_SOURCES, PIPELINE_STAGES } from "@/constants/lead.js"
 import { emailSchema } from "@/validators/auth.validator.js"
 import { paginationSchema } from "@/validators/pagination.validator.js"
 
@@ -66,7 +66,7 @@ const leadFields = {
   phone: optionalPhone,
   company: optionalText(160, "Company"),
   jobTitle: optionalText(120, "Job title"),
-  source: optionalText(80, "Source"),
+  source: z.preprocess(emptyToNull, z.enum(LEAD_SOURCES).nullable().optional()),
   value: optionalValue,
   notes: optionalText(5000, "Notes"),
 }
@@ -122,15 +122,7 @@ export const listLeadsSchema = paginationSchema
         .optional()
     ),
     stage: z.preprocess(emptyToUndefined, z.enum(PIPELINE_STAGES).optional()),
-    source: z.preprocess(
-      emptyToUndefined,
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(80, "Source must be at most 80 characters")
-        .optional()
-    ),
+    source: z.preprocess(emptyToUndefined, z.enum(LEAD_SOURCES).optional()),
     assignedToId: z.preprocess(
       emptyToUndefined,
       z.string().trim().min(1).optional()
