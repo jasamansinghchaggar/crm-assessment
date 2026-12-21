@@ -1,28 +1,18 @@
+import { cn } from "cn"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
+  CardAction,
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
 } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { loadDashboardSummary } from "@/features/dashboard/dashboard-api"
-
-const LEAD_STATUSES = [
-  "NEW",
-  "CONTACTED",
-  "QUALIFIED",
-  "PROPOSAL",
-  "NEGOTIATION",
-  "WON",
-  "LOST",
-]
 
 const STATUS_LABELS = {
   NEW: "New",
@@ -37,8 +27,56 @@ const STATUS_LABELS = {
 function Metric({ label, value }) {
   return (
     <div>
-      <p className="text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="text-muted-foreground text-xs">{label}</p>
+    </div>
+  )
+}
+
+function SummaryCard({ link, title, description, action, metric, children }) {
+  const Icon = link?.icon
+
+  return (
+    <Card
+      className={cn(
+        "justify-between",
+        !children && "sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+      )}
+    >
+      <CardHeader>
+        <h2 className="flex items-center gap-2 text-lg font-medium">
+          {Icon && <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />}
+          {title}
+        </h2>
+        <CardDescription>{description}</CardDescription>
+        {link && (
+          <CardAction>
+            <Link to={link.path} className={buttonVariants({ variant: "outline" })}>
+              {action}
+            </Link>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent
+        className={cn(
+          "flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8",
+          !children && "sm:border-t-0 sm:pt-0"
+        )}
+      >
+        <div className="shrink-0 sm:w-32">{metric}</div>
+        {children}
+      </CardContent>
+    </Card>
+  )
+}
+
+function CountBar({ value, total }) {
+  return (
+    <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+      <div
+        className="h-full rounded-full bg-chart-3"
+        style={{ width: total > 0 ? `${(value / total) * 100}%` : "0%" }}
+      />
     </div>
   )
 }
@@ -87,108 +125,78 @@ export function DashboardOverview({ links, onSessionEnded }) {
   if (summary?.leads) {
     const leadsLink = links.find(({ path }) => path.endsWith("/leads"))
     cards.push(
-      <Card key="leads" className={"justify-between"}>
-        <CardHeader>
-          {leadsLink?.icon && (
-            <leadsLink.icon aria-hidden="true" className="text-muted-foreground size-5" />
-          )}
-          <h2 className="text-lg leading-7 font-medium">Leads</h2>
-          <CardDescription>Pipeline overview for leads you can access.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Metric label="Total leads" value={summary.leads.total} />
-          <div className="flex flex-wrap gap-2">
-            {LEAD_STATUSES.map((status) => (
-              <Badge key={status} variant="outline">
-                {STATUS_LABELS[status]}: {summary.leads.byStatus?.[status] ?? 0}
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
-        {leadsLink && (
-          <CardFooter>
-            <Link to={leadsLink.path} className={buttonVariants({ variant: "outline" })}>
-              View leads
-            </Link>
-          </CardFooter>
-        )}
-      </Card>
+      <SummaryCard
+        key="leads"
+        link={leadsLink}
+        title="Leads"
+        description="Pipeline overview for leads you can access."
+        action="View leads"
+        metric={<Metric label="Total leads" value={summary.leads.total} />}
+      >
+        <ul aria-label="Leads by stage" className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4">
+          {Object.entries(STATUS_LABELS).map(([status, label]) => {
+            const count = summary.leads.byStatus?.[status] ?? 0
+            return (
+              <li key={status} className="flex flex-col gap-1.5">
+                <div className="flex justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="font-medium tabular-nums">{count}</span>
+                </div>
+                <CountBar value={count} total={summary.leads.total} />
+              </li>
+            )
+          })}
+        </ul>
+      </SummaryCard>
     )
   }
 
   if (summary?.team) {
     const teamLink = links.find(({ path }) => path.endsWith("/team"))
     cards.push(
-      <Card key="team" className={"justify-between"}>
-        <CardHeader>
-          {teamLink?.icon && (
-            <teamLink.icon aria-hidden="true" className="text-muted-foreground size-5" />
-          )}
-          <h2 className="text-lg leading-7 font-medium">Team directory</h2>
-          <CardDescription>People in your CRM workspace.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4">
-          <Metric label="Total members" value={summary.team.total} />
-          <Metric label="Active members" value={summary.team.active} />
-        </CardContent>
-        {teamLink && (
-          <CardFooter>
-            <Link to={teamLink.path} className={buttonVariants({ variant: "outline" })}>
-              View team
-            </Link>
-          </CardFooter>
-        )}
-      </Card>
+      <SummaryCard
+        key="team"
+        link={teamLink}
+        title="Team directory"
+        description="People in your CRM workspace."
+        action="View team"
+        metric={<Metric label="Total members" value={summary.team.total} />}
+      >
+        <div className="flex flex-1 flex-col gap-2">
+          <p className="text-sm tabular-nums">
+            <strong>{summary.team.active}</strong> of {summary.team.total} members active
+          </p>
+          <CountBar value={summary.team.active} total={summary.team.total} />
+        </div>
+      </SummaryCard>
     )
   }
 
   if (summary?.invitations) {
     const invitationsLink = links.find(({ path }) => path.endsWith("/invitations"))
     cards.push(
-      <Card key="invitations" className={"justify-between"}>
-        <CardHeader>
-          {invitationsLink?.icon && (
-            <invitationsLink.icon aria-hidden="true" className="text-muted-foreground size-5" />
-          )}
-          <h2 className="text-lg leading-7 font-medium">Invitations</h2>
-          <CardDescription>Pending invitations you can manage.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Metric label="Pending invitations" value={summary.invitations.pending} />
-        </CardContent>
-        {invitationsLink && (
-          <CardFooter>
-            <Link to={invitationsLink.path} className={buttonVariants({ variant: "outline" })}>
-              View invitations
-            </Link>
-          </CardFooter>
-        )}
-      </Card>
+      <SummaryCard
+        key="invitations"
+        link={invitationsLink}
+        title="Invitations"
+        description="Pending invitations you can manage."
+        action="View invitations"
+        metric={<Metric label="Pending invitations" value={summary.invitations.pending} />}
+      />
     )
   }
 
   if (summary?.departments) {
     const departmentsLink = links.find(({ path }) => path.endsWith("/departments"))
     cards.push(
-      <Card key="departments" className={"justify-between"}>
-        <CardHeader>
-          {departmentsLink?.icon && (
-            <departmentsLink.icon aria-hidden="true" className="text-muted-foreground size-5" />
-          )}
-          <h2 className="text-lg leading-7 font-medium">Departments</h2>
-          <CardDescription>Departments configured in the workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Metric label="Total departments" value={summary.departments.total} />
-        </CardContent>
-        {departmentsLink && (
-          <CardFooter>
-            <Link to={departmentsLink.path} className={buttonVariants({ variant: "outline" })}>
-              View departments
-            </Link>
-          </CardFooter>
-        )}
-      </Card>
+      <SummaryCard
+        key="departments"
+        link={departmentsLink}
+        title="Departments"
+        description="Departments configured in the workspace."
+        action="View departments"
+        metric={<Metric label="Total departments" value={summary.departments.total} />}
+      />
     )
   }
 
@@ -200,7 +208,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
         </Alert>
       )}
       {cards.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{cards}</div>
+        <div className="grid gap-4">{cards}</div>
       ) : (
         !error && (
           <p className="text-muted-foreground text-sm">
