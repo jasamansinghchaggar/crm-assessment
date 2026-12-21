@@ -4,6 +4,7 @@ import {
   login,
   register,
   resetPassword,
+  updateProfile,
 } from "@/services/auth.service.js"
 import {
   revokeSessionByRefreshToken,
@@ -107,6 +108,15 @@ export async function resetPasswordHandler(req, res) {
   clearAuthCookies(res)
 
   sendSuccess(res, { message: "Password reset successful" })
+}
+
+export async function updateProfileHandler(req, res) {
+  const user = await updateProfile({
+    userId: req.auth.user.id,
+    name: req.body.name,
+  })
+
+  sendSuccess(res, { message: "Profile updated", data: { user } })
 }
 
 export async function changePasswordHandler(req, res) {

@@ -1,8 +1,8 @@
 import { prisma } from "@/config/prisma.js"
 import { AppError } from "@/utils/app-error.js"
 
-export function findRoleWithPermissions(roleId) {
-  return prisma.role.findUnique({
+export function findRoleWithPermissions(roleId, db = prisma) {
+  return db.role.findUnique({
     where: { id: roleId },
     include: { rolePermissions: { include: { permission: true } } },
   })
@@ -29,8 +29,8 @@ export async function listAssignableRoles(actorPermissions) {
     .map(({ id, name }) => ({ id, name }))
 }
 
-export async function getAssignableRole(actorPermissions, roleId) {
-  const role = await findRoleWithPermissions(roleId)
+export async function getAssignableRole(actorPermissions, roleId, db = prisma) {
+  const role = await findRoleWithPermissions(roleId, db)
 
   if (!role) {
     throw new AppError("Role not found", {

@@ -1,4 +1,6 @@
+import { IconEye, IconEyeOff } from "@tabler/icons-react"
 import { cn } from "cn"
+import { useState } from "react"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -11,7 +13,18 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 
-export function AuthField({ id, label, error, description, ...inputProps }) {
+export function AuthField({
+  id,
+  label,
+  error,
+  description,
+  type,
+  className,
+  disabled,
+  ...inputProps
+}) {
+  const [visible, setVisible] = useState(false)
+  const isPassword = type === "password"
   const describedBy = [
     description && `${id}-description`,
     error && `${id}-error`,
@@ -19,15 +32,42 @@ export function AuthField({ id, label, error, description, ...inputProps }) {
     .filter(Boolean)
     .join(" ")
 
+  const input = (
+    <Input
+      id={id}
+      type={isPassword ? (visible ? "text" : "password") : type}
+      disabled={disabled}
+      aria-invalid={!!error}
+      aria-describedby={describedBy || undefined}
+      className={cn(isPassword && "pr-10", className)}
+      {...inputProps}
+    />
+  )
+
   return (
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={!!error}
-        aria-describedby={describedBy || undefined}
-        {...inputProps}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            aria-pressed={visible}
+            disabled={disabled}
+            onClick={() => setVisible((value) => !value)}
+            className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-md outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          >
+            {visible ? (
+              <IconEyeOff className="size-4" aria-hidden="true" />
+            ) : (
+              <IconEye className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {description && (
         <FieldDescription id={`${id}-description`}>
           {description}

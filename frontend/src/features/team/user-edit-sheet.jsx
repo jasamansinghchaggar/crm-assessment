@@ -105,8 +105,19 @@ function UserEditForm({
   ]
   const schema = z.object({
     name: z.string().trim().max(100, "Use 100 characters or fewer."),
-    departmentId: z.string(),
-    roleId: z.string().min(1, "Select a role."),
+    departmentId: z.enum(
+      [
+        ...new Set([
+          user.department?.id ?? NONE,
+          ...departmentItems.map(({ value }) => value),
+        ]),
+      ],
+      "Select an available department."
+    ),
+    roleId: z.enum(
+      [...new Set([user.role.id, ...roleItems.map(({ value }) => value)])],
+      "Select an available role."
+    ),
     status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]),
   })
   const {
@@ -226,6 +237,12 @@ function UserEditForm({
             items={roleItems}
             disabled={isSelf}
           />
+          {!isSelf && (
+            <p className="text-sm text-muted-foreground">
+              Changing this member’s role resets their individual permission
+              overrides.
+            </p>
+          )}
           <SelectField
             id="user-edit-status"
             label="Status"

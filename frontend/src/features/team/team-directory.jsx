@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,6 +26,7 @@ import {
 } from "@/features/team/team-list-controls"
 import { useTeamData } from "@/features/team/use-team-data"
 import { UserEditSheet } from "@/features/team/user-edit-sheet"
+import { UserPermissionsSheet } from "@/features/team/user-permissions-sheet"
 
 export function TeamDirectory({
   permissions = [],
@@ -35,7 +36,7 @@ export function TeamDirectory({
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(null)
-  const [notice, setNotice] = useState("")
+  const [editingPermissions, setEditingPermissions] = useState(null)
   const canEdit = permissions.includes("users:update")
   const result = useTeamData(loadTeam, { page, version: retry, onSessionEnded })
   const users = result?.data?.users
@@ -46,7 +47,7 @@ export function TeamDirectory({
   }
 
   function handleSaved(updated) {
-    setNotice(`${updated.name || updated.email} updated.`)
+    notify(`${updated.name || updated.email} updated.`)
     setEditing(null)
     refresh()
   }
@@ -60,11 +61,6 @@ export function TeamDirectory({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {notice && (
-          <Alert role="status">
-            <AlertTitle>{notice}</AlertTitle>
-          </Alert>
-        )}
         <TeamListState
           result={result}
           empty="No team members found."
@@ -96,17 +92,30 @@ export function TeamDirectory({
                       </TableCell>
                       {canEdit && (
                         <TableCell>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={`Edit ${user.email}`}
-                            onClick={() => {
-                              setNotice("")
-                              setEditing(user)
-                            }}
-                          >
-                            Edit
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Edit ${user.email}`}
+                              onClick={() => {
+                                setEditing(user)
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            {user.id !== currentUserId &&
+                              user.role.name !== "ADMIN" &&
+                              user.status !== "PENDING" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  aria-label={`Permissions for ${user.email}`}
+                                  onClick={() => setEditingPermissions(user)}
+                                >
+                                  Permissions
+                                </Button>
+                              )}
+                          </div>
                         </TableCell>
                       )}
                     </TableRow>
@@ -133,6 +142,14 @@ export function TeamDirectory({
           currentUserId={currentUserId}
           onClose={() => setEditing(null)}
           onSaved={handleSaved}
+          onSessionEnded={onSessionEnded}
+        />
+      )}
+      {editingPermissions && (
+        <UserPermissionsSheet
+          user={editingPermissions}
+          permissions={permissions}
+          onClose={() => setEditingPermissions(null)}
           onSessionEnded={onSessionEnded}
         />
       )}

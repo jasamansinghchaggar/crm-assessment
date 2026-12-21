@@ -31,6 +31,9 @@ const passwordFields = {
   confirmation: passwordConfirmationSchema,
 }
 
+// CRM links contain one unpadded base64url token generated from 48 bytes.
+const linkTokenSchema = z.tuple([z.string().regex(/^[A-Za-z0-9_-]{64}$/)])
+
 export const resetPasswordSchema = z
   .object(passwordFields)
   .refine(passwordsMatch, passwordMismatchError)
@@ -43,10 +46,8 @@ export const registerSchema = z
   .refine(passwordsMatch, passwordMismatchError)
 
 export function readLinkToken(params) {
-  const tokens = params.getAll("token")
-  // CRM links contain one unpadded base64url token generated from 48 bytes.
-  if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{64}$/.test(tokens[0])) return null
-  return tokens[0]
+  const result = linkTokenSchema.safeParse(params.getAll("token"))
+  return result.success ? result.data[0] : null
 }
 
 export function showSubmitError(error, { fields, setError, setFocus }) {

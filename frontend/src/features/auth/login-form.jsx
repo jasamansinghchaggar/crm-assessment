@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { AuthField } from "@/features/auth/auth-form-fields"
 import { emailSchema } from "@/features/auth/auth-validation"
 
 const loginSchema = z.object({
@@ -94,21 +95,15 @@ export function LoginForm({ onSignIn, restoreError }) {
             />
             <FieldError id="email-error">{errors.email?.message}</FieldError>
           </Field>
-          <Field data-invalid={!!errors.password}>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              {...register("password")}
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              aria-invalid={!!errors.password}
-              aria-describedby={errors.password ? "password-error" : undefined}
-            />
-            <FieldError id="password-error">
-              {errors.password?.message}
-            </FieldError>
-          </Field>
+          <AuthField
+            {...register("password")}
+            id="password"
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            error={errors.password}
+          />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Field orientation="horizontal" className="w-auto">
               <Controller

@@ -82,6 +82,7 @@ Validation failures use HTTP 422 and include field-level details:
 | POST   | `/api/auth/refresh`         | Refresh cookie    | none                                                    |
 | POST   | `/api/auth/logout`          | Current session   | none                                                    |
 | GET    | `/api/auth/me`              | Authenticated     | none                                                    |
+| PATCH  | `/api/auth/profile`         | Authenticated     | `name`                                                   |
 | POST   | `/api/auth/forgot-password` | Public            | `email`                                                 |
 | POST   | `/api/auth/reset-password`  | Valid reset token | `token`, `password`                                     |
 | PATCH  | `/api/auth/change-password` | Authenticated     | `currentPassword`, `newPassword`, `revokeOtherSessions` |
@@ -114,6 +115,10 @@ reset revokes all existing sessions.
 
 `change-password` requires the current password. `revokeOtherSessions`
 defaults to `true` and keeps the current session signed in.
+
+`profile` updates the caller's own `name`. The email address is never
+changeable through the API, so it is rejected as an unknown field; sign in
+with the address the account was created with.
 
 ### Invitations
 
@@ -176,6 +181,24 @@ Department names are trimmed, case-insensitively unique, and required.
 `description` may be `null`/empty (stored as `null`) and is limited to 500
 characters. Deleting a department unassigns its users (`departmentId` becomes
 `null`) but does not delete users or leads.
+
+### Individual user permissions
+
+`GET /api/users/:id/permissions` returns the permission catalog and the user's
+`inheritedPermissions`, `effectivePermissions`, and `overrides`. Both this
+endpoint and `PUT /api/users/:id/permissions` require `users:read` and
+`users:update`. PUT also requires CSRF and takes the complete set of exceptions:
+
+```json
+{"overrides":[{"permission":"leads:create","allowed":true},{"permission":"reports:read","allowed":false}]}
+```
+
+Omit a permission from `overrides` to inherit it from the role again. An empty
+array restores all role defaults. The caller cannot edit their own overrides,
+manage an account with permissions beyond their own, or grant an action they
+cannot perform. ADMIN, pending, and deleted accounts cannot receive overrides.
+Changing a user's role clears their overrides. Changes are applied on the next
+authenticated API request, including requests from existing sessions.
 
 ### Roles
 

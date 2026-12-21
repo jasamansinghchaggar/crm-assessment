@@ -1,8 +1,12 @@
 import { prisma } from "@/config/prisma.js"
-import { getAssignableRole } from "@/services/role.service.js"
+import {
+  getAssignableRole,
+  getRolePermissionNames,
+} from "@/services/role.service.js"
 import { AppError } from "@/utils/app-error.js"
 
 export const userWithAccessInclude = {
+  permissionOverrides: { include: { permission: true } },
   department: { select: { id: true, name: true } },
   role: {
     include: {
@@ -20,8 +24,8 @@ const userSummarySelect = {
   department: { select: { id: true, name: true } },
 }
 
-export function findUserWithAccess(where) {
-  return prisma.user.findUnique({ where, include: userWithAccessInclude })
+export function findUserWithAccess(where, db = prisma) {
+  return db.user.findUnique({ where, include: userWithAccessInclude })
 }
 
 export async function listUsers({ page, limit }) {
@@ -36,52 +40,113 @@ export async function listUsers({ page, limit }) {
   return { users: rows.slice(0, limit), hasMore: rows.length > limit }
 }
 
-export async function updateUser(actor, id, input) {
-  const existing = await prisma.user.findFirst({
-    where: { id, deletedAt: null },
-    select: { id: true },
-  })
-
-  if (!existing) {
+export async function findManagedUser(id, db) {
+  const user = await findUserWithAccess({ id }, db)
+  if (!user || user.deletedAt) {
     throw new AppError("User not found", {
       status: 404,
       code: "USER_NOT_FOUND",
     })
   }
+  return user
+}
 
+export function assertUserManagementScope(actor, target) {
+  const actorPermissions = getUserPermissions(actor)
+  const targetPermissions = [
+    ...getRolePermissionNames(target.role),
+    ...getUserPermissions(target),
+  ]
   if (
-    id === actor.id &&
-    (input.roleId !== undefined ||
-      (input.status !== undefined && input.status !== "ACTIVE"))
+    (target.role.name === "ADMIN" && actor.role.name !== "ADMIN") ||
+    !targetPermissions.every((name) => actorPermissions.includes(name))
   ) {
-    throw new AppError(
-      "You cannot change your own role or deactivate yourself",
-      {
-        status: 409,
-        code: "SELF_ACCOUNT_CHANGE_NOT_ALLOWED",
-      }
-    )
-  }
-
-  if (input.roleId !== undefined) {
-    await getAssignableRole(actor.permissions, input.roleId)
-  }
-
-  if (input.departmentId !== undefined && input.departmentId !== null) {
-    const department = await prisma.department.findUnique({
-      where: { id: input.departmentId },
-      select: { id: true },
+    throw new AppError("You cannot manage a user with access beyond your own", {
+      status: 403,
+      code: "USER_ACCESS_NOT_ALLOWED",
     })
-
-    if (!department) {
-      throw new AppError("Department not found", {
-        status: 404,
-        code: "DEPARTMENT_NOT_FOUND",
-      })
-    }
   }
+}
 
-  return prisma.$transaction(async (tx) => {
+export async function withUserAccessTransaction(operation) {
+  try {
+    return await prisma.$transaction(operation, {
+      isolationLevel: "Serializable",
+    })
+  } catch (error) {
+    if (error.code === "P2034") {
+      throw new AppError(
+        "User access changed concurrently. Refresh and try again.",
+        {
+          status: 409,
+          code: "USER_ACCESS_CONFLICT",
+        }
+      )
+    }
+    throw error
+  }
+}
+
+export function assertActivePermissions(actor, ...required) {
+  if (
+    !isActiveUser(actor) ||
+    !required.every((name) => getUserPermissions(actor).includes(name))
+  ) {
+    throw new AppError("You do not have permission to perform this action", {
+      status: 403,
+      code: "FORBIDDEN",
+    })
+  }
+}
+
+export async function updateUser(actor, id, input) {
+  return withUserAccessTransaction(async (tx) => {
+    const currentActor = await findUserWithAccess({ id: actor.id }, tx)
+    assertActivePermissions(currentActor, "users:update")
+    const existing = await findManagedUser(id, tx)
+
+    if (id === actor.id) {
+      if (
+        input.roleId !== undefined ||
+        (input.status !== undefined && input.status !== "ACTIVE")
+      ) {
+        throw new AppError(
+          "You cannot change your own role or deactivate yourself",
+          {
+            status: 409,
+            code: "SELF_ACCOUNT_CHANGE_NOT_ALLOWED",
+          }
+        )
+      }
+    } else {
+      assertUserManagementScope(currentActor, existing)
+    }
+
+    const changingRole =
+      input.roleId !== undefined && input.roleId !== existing.roleId
+    if (input.roleId !== undefined) {
+      await getAssignableRole(
+        getUserPermissions(currentActor),
+        input.roleId,
+        tx
+      )
+    }
+    if (input.departmentId !== undefined && input.departmentId !== null) {
+      const department = await tx.department.findUnique({
+        where: { id: input.departmentId },
+        select: { id: true },
+      })
+      if (!department) {
+        throw new AppError("Department not found", {
+          status: 404,
+          code: "DEPARTMENT_NOT_FOUND",
+        })
+      }
+    }
+    if (changingRole) {
+      await tx.userPermissionOverride.deleteMany({ where: { userId: id } })
+    }
+
     const user = await tx.user.update({
       where: { id },
       data: input,
@@ -104,9 +169,12 @@ export function isActiveUser(user) {
 }
 
 export function getUserPermissions(user) {
-  return user.role.rolePermissions
-    .map(({ permission }) => permission.name)
-    .sort()
+  const permissions = new Set(getRolePermissionNames(user.role))
+  for (const { permission, allowed } of user.permissionOverrides) {
+    if (allowed) permissions.add(permission.name)
+    else permissions.delete(permission.name)
+  }
+  return [...permissions].sort()
 }
 
 export function sanitizeUser(user) {

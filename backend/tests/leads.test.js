@@ -246,7 +246,7 @@ describe("lead creation, history, and duplicate handling", () => {
       phone: "+44 20 7946 0958",
       company: "Northwind",
       jobTitle: "Operations Director",
-      source: "Referral",
+      source: "REFERRAL",
       value: "125000.50",
       notes: "Interested in the enterprise plan.",
       assignedToId: rep.id,
@@ -258,7 +258,7 @@ describe("lead creation, history, and duplicate handling", () => {
     assert.equal(lead.email, "jane.doe@example.com")
     assert.equal(lead.company, "Northwind")
     assert.equal(lead.jobTitle, "Operations Director")
-    assert.equal(lead.source, "Referral")
+    assert.equal(lead.source, "REFERRAL")
     assert.equal(lead.stage, "NEW")
     assert.equal(lead.value, "125000.50")
     assert.equal(lead.closedAt, null)
@@ -582,7 +582,7 @@ describe("lead scope and list behavior", () => {
       contactName: "Alice Smith",
       email: uniqueEmail("alice"),
       company: "Acme Corp",
-      source: "Referral",
+      source: "REFERRAL",
       value: "500.00",
       assignedToId: rep.id,
     })
@@ -590,21 +590,21 @@ describe("lead scope and list behavior", () => {
       contactName: "Bob Jones",
       email: uniqueEmail("bob"),
       company: "Beta LLC",
-      source: "Website",
+      source: "WEBSITE",
       value: "1500.00",
     })
     const cara = await seedLead(client, csrf, {
       contactName: "Cara Lee",
       email: uniqueEmail("cara"),
       company: "Acme Holdings",
-      source: "referral",
+      source: "REFERRAL",
       value: "250.00",
     })
     const dan = await seedLead(client, csrf, {
       contactName: "Dan Patel",
       email: uniqueEmail("dan"),
       company: "Gamma Ltd",
-      source: "Event",
+      source: "EVENT",
       value: "3000.00",
       assignedToId: rep.id,
     })

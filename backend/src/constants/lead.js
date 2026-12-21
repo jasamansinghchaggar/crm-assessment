@@ -10,6 +10,19 @@ export const PIPELINE_STAGES = [
 
 export const CLOSED_STAGES = ["WON", "LOST"]
 
+export const LEAD_SOURCES = [
+  "WEBSITE",
+  "REFERRAL",
+  "SOCIAL_MEDIA",
+  "EMAIL_CAMPAIGN",
+  "COLD_CALL",
+  "OUTBOUND",
+  "EVENT",
+  "ADVERTISEMENT",
+  "PARTNER",
+  "OTHER",
+]
+
 export const LEAD_SORT_FIELDS = [
   "createdAt",
   "updatedAt",

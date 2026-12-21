@@ -213,6 +213,23 @@ export async function resetPassword({ token, password }) {
   })
 }
 
+export async function updateProfile({ userId, name }) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+
+  if (!user) {
+    throw new AppError("User not found", {
+      status: 404,
+      code: "USER_NOT_FOUND",
+    })
+  }
+
+  if (name !== user.name) {
+    await prisma.user.update({ where: { id: userId }, data: { name } })
+  }
+
+  return sanitizeUser(await findUserWithAccess({ id: userId }))
+}
+
 export async function changePassword({
   userId,
   sessionId,
