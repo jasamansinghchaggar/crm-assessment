@@ -1,9 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useId, useState } from "react"
+import { useId } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import {
   Card,
   CardContent,
@@ -40,7 +40,6 @@ const schema = z
 
 export function ChangePasswordCard({ onSessionEnded, onSessionsChanged }) {
   const id = useId()
-  const [notice, setNotice] = useState("")
   const {
     control,
     register,
@@ -60,7 +59,6 @@ export function ChangePasswordCard({ onSessionEnded, onSessionsChanged }) {
   })
 
   async function submit({ currentPassword, newPassword, revokeOtherSessions }) {
-    setNotice("")
     try {
       await changePassword({
         currentPassword,
@@ -68,7 +66,7 @@ export function ChangePasswordCard({ onSessionEnded, onSessionsChanged }) {
         revokeOtherSessions,
       })
       reset()
-      setNotice(
+      notify(
         revokeOtherSessions
           ? "Password changed. Other sessions were signed out."
           : "Password changed."
@@ -105,17 +103,12 @@ export function ChangePasswordCard({ onSessionEnded, onSessionsChanged }) {
       </CardHeader>
       <form
         noValidate
-        onSubmit={handleSubmit(submit, () => setNotice(""))}
+        onSubmit={handleSubmit(submit)}
         className="flex flex-col gap-6"
       >
         <CardContent>
           <FieldGroup>
             <AuthFormError error={errors.root} />
-            {notice && (
-              <Alert role="status">
-                <AlertTitle>{notice}</AlertTitle>
-              </Alert>
-            )}
             <AuthField
               {...register("currentPassword")}
               id={`${id}-current`}

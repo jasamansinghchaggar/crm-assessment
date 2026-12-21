@@ -6,14 +6,14 @@ export const profilePath = "/settings/profile"
 
 export function ProfilePage({ user, onUserUpdated, onSessionEnded }) {
   return (
-    <div className="grid items-start gap-6 md:grid-cols-2">
+    <div className="grid gap-6 md:grid-cols-2">
       <ProfileFormCard
         user={user}
         onUserUpdated={onUserUpdated}
         onSessionEnded={onSessionEnded}
       />
       <ProfileDetailsCard user={user} />
-      <ThemePreferencesCard />
+      <ThemePreferencesCard className="md:col-span-2" />
     </div>
   )
 }

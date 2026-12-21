@@ -7,7 +7,12 @@ const departmentSelect = {
   description: true,
   createdAt: true,
   updatedAt: true,
-  _count: { select: { users: true } },
+  users: {
+    where: { deletedAt: null },
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+    select: { id: true, name: true, email: true },
+  },
+  _count: { select: { users: { where: { deletedAt: null } } } },
 }
 
 function notFound() {
@@ -25,8 +30,12 @@ function duplicateName() {
 }
 
 function presentDepartment(department) {
-  const { _count, ...fields } = department
-  return { ...fields, memberCount: _count.users }
+  const { _count, users = [], ...fields } = department
+  return {
+    ...fields,
+    memberCount: _count.users,
+    members: users.map(({ id, name, email }) => ({ id, name, email })),
+  }
 }
 
 async function assertNameAvailable(name, excludeId, db = prisma) {

@@ -1,7 +1,14 @@
 import { useState } from "react"
-import { IconLayoutGrid, IconList, IconPlus } from "@tabler/icons-react"
+import {
+  IconChevronDown,
+  IconChevronRight,
+  IconLayoutGrid,
+  IconList,
+  IconListTree,
+  IconPlus,
+} from "@tabler/icons-react"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,12 +69,12 @@ function DepartmentActions({ department, onEdit, onDelete }) {
 export function DepartmentManager({ onSessionEnded }) {
   const [version, setVersion] = useState(0)
   const [view, setView] = useState("table")
+  const [expanded, setExpanded] = useState({})
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
-  const [notice, setNotice] = useState("")
   const result = useTeamData(loadDepartments, {
     page: 1,
     version,
@@ -80,10 +87,9 @@ export function DepartmentManager({ onSessionEnded }) {
   }
 
   async function handleCreate(values) {
-    setNotice("")
     try {
       const { department } = await createDepartment(values)
-      setNotice(`Department "${department.name}" created.`)
+      notify(`Department "${department.name}" created.`)
       setCreating(false)
       refresh()
     } catch (error) {
@@ -93,10 +99,9 @@ export function DepartmentManager({ onSessionEnded }) {
   }
 
   async function handleUpdate(values) {
-    setNotice("")
     try {
       const { department } = await updateDepartment(editing.id, values)
-      setNotice(`Department "${department.name}" updated.`)
+      notify(`Department "${department.name}" updated.`)
       setEditing(null)
       refresh()
     } catch (error) {
@@ -108,10 +113,9 @@ export function DepartmentManager({ onSessionEnded }) {
   async function confirmDelete() {
     setDeletePending(true)
     setDeleteError(null)
-    setNotice("")
     try {
       await deleteDepartment(deleting.id)
-      setNotice(
+      notify(
         `Department "${deleting.name}" deleted. Members were unassigned.`
       )
       setDeleting(null)
@@ -140,7 +144,6 @@ export function DepartmentManager({ onSessionEnded }) {
         <CardAction>
           <Button
             onClick={() => {
-              setNotice("")
               setCreating(true)
             }}
           >
@@ -150,11 +153,6 @@ export function DepartmentManager({ onSessionEnded }) {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {notice && (
-          <Alert role="status">
-            <AlertTitle>{notice}</AlertTitle>
-          </Alert>
-        )}
         <div className="flex items-center justify-end gap-1">
           <Button
             variant={view === "table" ? "secondary" : "ghost"}
@@ -174,6 +172,15 @@ export function DepartmentManager({ onSessionEnded }) {
           >
             <IconLayoutGrid aria-hidden="true" />
           </Button>
+          <Button
+            variant={view === "tree" ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label="Tree view"
+            aria-pressed={view === "tree"}
+            onClick={() => setView("tree")}
+          >
+            <IconListTree aria-hidden="true" />
+          </Button>
         </div>
         <TeamListState
           result={result}
@@ -185,8 +192,8 @@ export function DepartmentManager({ onSessionEnded }) {
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Name</TableHead>
-                  <TableHead scope="col">Description</TableHead>
                   <TableHead scope="col">Members</TableHead>
+                  <TableHead scope="col">Count</TableHead>
                   <TableHead scope="col">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -196,7 +203,13 @@ export function DepartmentManager({ onSessionEnded }) {
                     <TableCell className="font-medium">
                       {department.name}
                     </TableCell>
-                    <TableCell>{department.description || "—"}</TableCell>
+                    <TableCell className="max-w-sm">
+                      {department.members?.length > 0
+                        ? department.members
+                            .map((member) => member.name || member.email)
+                            .join(", ")
+                        : "—"}
+                    </TableCell>
                     <TableCell>{department.memberCount}</TableCell>
                     <TableCell>
                       <DepartmentActions
@@ -221,7 +234,11 @@ export function DepartmentManager({ onSessionEnded }) {
                     <div className="min-w-0">
                       <h3 className="truncate font-medium">{department.name}</h3>
                       <p className="text-muted-foreground mt-1 text-sm">
-                        {department.description || "No description"}
+                        {department.members?.length > 0
+                          ? department.members
+                              .map((member) => member.name || member.email)
+                              .join(", ")
+                          : "No members"}
                       </p>
                     </div>
                     <p className="bg-muted shrink-0 rounded-md px-2 py-1 text-xs font-medium">
@@ -236,6 +253,73 @@ export function DepartmentManager({ onSessionEnded }) {
                   />
                 </div>
               ))}
+            </div>
+          )}
+          {departments?.length > 0 && view === "tree" && (
+            <div className="rounded-lg border" role="tree" aria-label="Departments">
+              <div className="border-b px-4 py-2">
+                <p className="text-muted-foreground text-sm font-medium">
+                  Workspace
+                </p>
+              </div>
+              <ul className="divide-y">
+                {departments.map((department) => {
+                  const isOpen = !!expanded[department.id]
+                  return (
+                    <li key={department.id} role="treeitem" aria-expanded={isOpen}>
+                      <div className="flex items-center gap-2 px-3 py-2">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={isOpen ? `Collapse ${department.name}` : `Expand ${department.name}`}
+                          onClick={() =>
+                            setExpanded((value) => ({
+                              ...value,
+                              [department.id]: !value[department.id],
+                            }))
+                          }
+                        >
+                          {isOpen ? (
+                            <IconChevronDown aria-hidden="true" />
+                          ) : (
+                            <IconChevronRight aria-hidden="true" />
+                          )}
+                        </Button>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{department.name}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {department.memberCount}{" "}
+                            {department.memberCount === 1 ? "member" : "members"}
+                          </p>
+                        </div>
+                        <DepartmentActions
+                          department={department}
+                          onEdit={setEditing}
+                          onDelete={openDelete}
+                        />
+                      </div>
+                      {isOpen && (
+                        <div className="border-t bg-muted/30 px-12 py-3">
+                          {department.members?.length > 0 ? (
+                            <ul className="flex flex-col gap-1">
+                              {department.members.map((member) => (
+                                <li key={member.id} className="text-sm">
+                                  <span className="font-medium">{member.name || member.email}</span>
+                                  {member.name && member.email && (
+                                    <span className="text-muted-foreground"> · {member.email}</span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-muted-foreground text-sm">No members</p>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           )}
         </TeamListState>

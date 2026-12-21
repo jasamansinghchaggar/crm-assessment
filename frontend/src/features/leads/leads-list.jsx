@@ -6,7 +6,7 @@ import {
 } from "@tabler/icons-react"
 import { Link } from "react-router"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -93,7 +93,6 @@ function FilterSelect({ id, label, value, onChange, items }) {
 export function LeadsList({ home, permissions, onSessionEnded }) {
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
-  const [notice, setNotice] = useState("")
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState(null)
 
@@ -151,7 +150,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
   }
 
   function handleSaved(saved) {
-    setNotice(
+    notify(
       editing
         ? `${saved.contactName} updated.`
         : `${saved.contactName} created and added to the pipeline.`
@@ -189,7 +188,6 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
           <CardAction>
             <Button
               onClick={() => {
-                setNotice("")
                 setCreating(true)
               }}
             >
@@ -199,11 +197,6 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {notice && (
-          <Alert role="status">
-            <AlertTitle>{notice}</AlertTitle>
-          </Alert>
-        )}
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex min-w-56 flex-1 flex-col gap-1">
             <label htmlFor="lead-search" className="text-sm font-medium">
@@ -338,7 +331,6 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
                               variant="outline"
                               aria-label={`Edit ${lead.contactName}`}
                               onClick={() => {
-                                setNotice("")
                                 setEditing(lead)
                               }}
                             >

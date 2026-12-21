@@ -66,12 +66,12 @@ function ThemePreview({ option, selected, onSelect }) {
   )
 }
 
-export function ThemePreferencesCard() {
+export function ThemePreferencesCard({ className }) {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const value = theme === "system" ? resolvedTheme : theme
 
   return (
-    <Card className="[--card-spacing:--spacing(6)]">
+    <Card className={cn("[--card-spacing:--spacing(6)]", className)}>
       <CardHeader>
         <h2 className="font-heading text-2xl leading-8">Preferences</h2>
         <CardDescription>
@@ -85,7 +85,7 @@ export function ThemePreferencesCard() {
             Select a color theme for the workspace.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {THEMES.map((option) => (
             <ThemePreview
               key={option.value}

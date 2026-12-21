@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -91,7 +91,6 @@ export function InvitationsPanel({ onSessionEnded }) {
   const [version, setVersion] = useState(0)
   const [rolesVersion, setRolesVersion] = useState(0)
   const [pending, setPending] = useState(null)
-  const [notice, setNotice] = useState("")
   const [resendError, setResendError] = useState(null)
   const roles = useTeamData(loadAssignableRoles, {
     version: rolesVersion,
@@ -110,11 +109,10 @@ export function InvitationsPanel({ onSessionEnded }) {
 
   async function mutate(id, operation, successMessage) {
     setPending(id)
-    setNotice("")
     setResendError(null)
     try {
       await operation()
-      setNotice(successMessage)
+      notify(successMessage)
       refresh()
     } catch (error) {
       if (error.status === 401) onSessionEnded()
@@ -190,11 +188,6 @@ export function InvitationsPanel({ onSessionEnded }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {notice && (
-            <Alert role="status">
-              <AlertTitle>{notice}</AlertTitle>
-            </Alert>
-          )}
           <AuthFormError error={resendError} />
           <TeamListState
             result={invitations}

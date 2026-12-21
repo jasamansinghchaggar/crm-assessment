@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,7 +35,6 @@ export function TeamDirectory({
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(null)
-  const [notice, setNotice] = useState("")
   const canEdit = permissions.includes("users:update")
   const result = useTeamData(loadTeam, { page, version: retry, onSessionEnded })
   const users = result?.data?.users
@@ -46,7 +45,7 @@ export function TeamDirectory({
   }
 
   function handleSaved(updated) {
-    setNotice(`${updated.name || updated.email} updated.`)
+    notify(`${updated.name || updated.email} updated.`)
     setEditing(null)
     refresh()
   }
@@ -60,11 +59,6 @@ export function TeamDirectory({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {notice && (
-          <Alert role="status">
-            <AlertTitle>{notice}</AlertTitle>
-          </Alert>
-        )}
         <TeamListState
           result={result}
           empty="No team members found."
@@ -101,7 +95,6 @@ export function TeamDirectory({
                             variant="outline"
                             aria-label={`Edit ${user.email}`}
                             onClick={() => {
-                              setNotice("")
                               setEditing(user)
                             }}
                           >

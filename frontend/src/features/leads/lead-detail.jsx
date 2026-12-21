@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { IconArrowLeft, IconPencil } from "@tabler/icons-react"
 import { Link } from "react-router"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -63,7 +63,7 @@ function HistoryEntry({ title, detail }) {
 
 // Keyed by the lead's stage/assignee so a successful change remounts the form
 // with fresh defaults instead of syncing state through an effect.
-function StageCard({ lead, onNotice, onRefresh, onSessionEnded }) {
+function StageCard({ lead, onRefresh, onSessionEnded }) {
   const [selectedStage, setSelectedStage] = useState(lead.stage)
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
@@ -74,7 +74,7 @@ function StageCard({ lead, onNotice, onRefresh, onSessionEnded }) {
     setPending(true)
     try {
       await changeLeadStage(lead.id, selectedStage)
-      onNotice(`Stage changed to ${stageBadge(selectedStage).label}.`)
+      notify(`Stage changed to ${stageBadge(selectedStage).label}.`)
       onRefresh()
     } catch (submitError) {
       if (submitError.status === 401) onSessionEnded()
@@ -138,7 +138,7 @@ function StageCard({ lead, onNotice, onRefresh, onSessionEnded }) {
   )
 }
 
-function AssignmentCard({ lead, onNotice, onRefresh, onSessionEnded }) {
+function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
   const [selectedAssignee, setSelectedAssignee] = useState(
     lead.assignedTo?.id ?? NONE
   )
@@ -168,7 +168,7 @@ function AssignmentCard({ lead, onNotice, onRefresh, onSessionEnded }) {
     try {
       const assignee = assignees.find((entry) => entry.id === selectedAssignee)
       await assignLead(lead.id, selectedAssignee)
-      onNotice(
+      notify(
         `Lead assigned to ${assignee?.name || assignee?.email || "the selected rep"}.`
       )
       onRefresh()
@@ -255,7 +255,6 @@ function AssignmentCard({ lead, onNotice, onRefresh, onSessionEnded }) {
 
 export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
   const [retry, setRetry] = useState(0)
-  const [notice, setNotice] = useState("")
   const [editing, setEditing] = useState(false)
 
   const canUpdate = permissions.includes("leads:update")
@@ -270,7 +269,7 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
   }
 
   function handleSaved(saved) {
-    setNotice(`${saved.contactName} updated.`)
+    notify(`${saved.contactName} updated.`)
     setEditing(false)
     refresh()
   }
@@ -287,11 +286,6 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
           <IconArrowLeft aria-hidden="true" /> Back to leads
         </Button>
       </div>
-      {notice && (
-        <Alert role="status">
-          <AlertTitle>{notice}</AlertTitle>
-        </Alert>
-      )}
       {!result ? (
         <p
           role="status"
@@ -373,7 +367,6 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
             <StageCard
               key={`${lead.id}:${lead.stage}`}
               lead={lead}
-              onNotice={setNotice}
               onRefresh={refresh}
               onSessionEnded={onSessionEnded}
             />
@@ -383,7 +376,6 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
             <AssignmentCard
               key={`${lead.id}:${lead.assignedTo?.id ?? NONE}`}
               lead={lead}
-              onNotice={setNotice}
               onRefresh={refresh}
               onSessionEnded={onSessionEnded}
             />

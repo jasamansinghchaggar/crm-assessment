@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { Alert, AlertTitle } from "@/components/ui/alert"
+import { notify } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -74,12 +74,10 @@ export function SessionsCard({ version, onSessionsChanged, onSessionEnded }) {
   const result = useSessionList(version, onSessionEnded)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState("")
 
   async function endSession(session) {
     setPending(true)
     setError(null)
-    setNotice("")
 
     try {
       if (session) await revokeSession(session.id)
@@ -89,7 +87,7 @@ export function SessionsCard({ version, onSessionsChanged, onSessionEnded }) {
         onSessionEnded()
         return
       }
-      setNotice("Session revoked.")
+      notify("Session revoked.")
       onSessionsChanged()
     } catch (error) {
       if (error.status === 401) {
@@ -116,11 +114,6 @@ export function SessionsCard({ version, onSessionsChanged, onSessionEnded }) {
         aria-busy={pending || !result}
       >
         <AuthFormError error={error || result?.error} />
-        {notice && (
-          <Alert role="status">
-            <AlertTitle>{notice}</AlertTitle>
-          </Alert>
-        )}
         {!result && (
           <p
             role="status"
