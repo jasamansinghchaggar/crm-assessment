@@ -2,6 +2,7 @@ import {
   IconBuilding,
   IconLayoutDashboard,
   IconMailPlus,
+  IconShieldCog,
   IconShieldLock,
   IconUserCircle,
   IconUserSearch,
@@ -17,6 +18,7 @@ import { ProfilePage, profilePath } from "@/features/profile/profile-page"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
 import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
+import { RolesManager } from "@/features/team/roles-manager"
 import { TeamDirectory } from "@/features/team/team-directory"
 
 const WORKSPACE = "Workspace"
@@ -42,7 +44,7 @@ export default function DashboardRoute({
       icon: IconLayoutDashboard,
       group: WORKSPACE,
     },
-    ...(dashboard && permissions.includes("leads:read")
+    ...(permissions.includes("leads:read")
       ? [
           {
             path: `${home}/leads`,
@@ -54,7 +56,7 @@ export default function DashboardRoute({
           },
         ]
       : []),
-    ...(dashboard && permissions.includes("users:invite")
+    ...(permissions.includes("users:invite")
       ? [
           {
             path: `${home}/invitations`,
@@ -67,7 +69,7 @@ export default function DashboardRoute({
           },
         ]
       : []),
-    ...(dashboard && permissions.includes("users:read")
+    ...(permissions.includes("users:read")
       ? [
           {
             path: `${home}/team`,
@@ -79,7 +81,7 @@ export default function DashboardRoute({
           },
         ]
       : []),
-    ...(dashboard && permissions.includes("departments:read")
+    ...(permissions.includes("departments:read")
       ? [
           {
             path: `${home}/departments`,
@@ -89,6 +91,18 @@ export default function DashboardRoute({
             description:
               "Create departments and keep team membership organized.",
             Component: DepartmentManager,
+          },
+        ]
+      : []),
+    ...(permissions.includes("roles:read")
+      ? [
+          {
+            path: `${home}/roles`,
+            label: "Roles & permissions",
+            icon: IconShieldCog,
+            group: WORKSPACE,
+            description: "Configure access to individual CRM actions.",
+            Component: RolesManager,
           },
         ]
       : []),
@@ -137,14 +151,15 @@ export default function DashboardRoute({
   if (!current) return <Navigate to={home} replace />
 
   const { Component } = current
+  const canViewDashboard = permissions.includes("dashboard:read")
   const title = Component
     ? current.label
-    : dashboard
-      ? `${dashboard.label} dashboard`
+    : canViewDashboard
+      ? `${dashboard?.label ?? "Workspace"} dashboard`
       : "Access denied"
   const description = Component
     ? current.description
-    : dashboard
+    : canViewDashboard
       ? `Signed in as ${user.name?.trim() || user.email}.`
       : "Your account role does not have access to a CRM dashboard. Contact your CRM administrator for help."
 
@@ -166,9 +181,9 @@ export default function DashboardRoute({
           user={user}
           home={home}
         />
-      ) : (
+      ) : canViewDashboard ? (
         <DashboardOverview links={links.slice(1)} onSessionEnded={onSessionEnded} />
-      )}
+      ) : null}
     </DashboardLayout>
   )
 }

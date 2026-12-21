@@ -184,6 +184,27 @@ characters. Deleting a department unassigns its users (`departmentId` becomes
 
 ### Roles
 
+Role management preserves the existing assignment list. `GET /api/roles/management`
+requires `roles:read` and returns `data: { roles, permissions }`. Roles include
+`id`, `name`, `description`, `permissions` (permission names), `builtIn`,
+`canEdit`, and `canDelete`. The permission catalog contains `name` and
+`description` for each action.
+
+| Method | Path | Permission | Success |
+| --- | --- | --- | --- |
+| POST | `/api/roles` | `roles:create` | `201`, `data: { role }` |
+| PATCH | `/api/roles/:id` | `roles:update` | `200`, `data: { role }` |
+| DELETE | `/api/roles/:id` | `roles:delete` | `200`, `data: { id }` |
+
+Mutations require authentication and the CSRF header. Create takes a `name`,
+optional nullable `description`, and a `permissions` array. PATCH accepts any
+of those fields; a supplied `permissions` array replaces the role's grants.
+Custom names use uppercase identifiers such as `SALES_ANALYST`. Unknown or
+duplicate permissions return `422`. Managing roles beyond the caller's grants
+returns `403`. Built-in role names and deletion are protected, as are all ADMIN
+permissions. Roles referenced by users or invitations cannot be deleted.
+Conflicts return `409`; missing roles return `404`.
+
 `GET /api/roles` requires `roles:read` and returns `data: { roles }` containing
 roles the caller may assign (`id`, `name`), using the same privilege rule as
 invitations.
