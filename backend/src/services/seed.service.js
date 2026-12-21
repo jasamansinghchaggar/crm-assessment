@@ -17,25 +17,19 @@ export async function seedRolesAndPermissions() {
     }
 
     for (const role of DEFAULT_ROLES) {
-      const grants = role.permissions.map((name) => ({
-        permissionId: permissionsByName.get(name).id,
-      }))
       const record = await tx.role.upsert({
         where: { name: role.name },
         update: {},
-        create: {
-          name: role.name,
-          description: role.description,
-          rolePermissions: { createMany: { data: grants } },
-        },
+        create: { name: role.name, description: role.description },
       })
 
-      if (role.name === "ADMIN") {
-        await tx.rolePermission.createMany({
-          data: grants.map((grant) => ({ ...grant, roleId: record.id })),
-          skipDuplicates: true,
-        })
-      }
+      await tx.rolePermission.createMany({
+        data: role.permissions.map((name) => ({
+          roleId: record.id,
+          permissionId: permissionsByName.get(name).id,
+        })),
+        skipDuplicates: true,
+      })
     }
   })
 }

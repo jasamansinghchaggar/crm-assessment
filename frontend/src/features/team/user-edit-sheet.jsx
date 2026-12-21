@@ -226,6 +226,11 @@ function UserEditForm({
             items={roleItems}
             disabled={isSelf}
           />
+          {!isSelf && (
+            <p className="text-sm text-muted-foreground">
+              Changing this member’s role resets their individual permission overrides.
+            </p>
+          )}
           <SelectField
             id="user-edit-status"
             label="Status"

@@ -28,6 +28,20 @@ export function loadTeam(signal, page) {
   return authenticatedRequest(`users?page=${page}`, { signal })
 }
 
+export function loadUserPermissions(id, signal) {
+  return authenticatedRequest(`users/${encodeURIComponent(id)}/permissions`, {
+    signal,
+  })
+}
+
+export function saveUserPermissions(id, overrides) {
+  return authenticatedRequest(`users/${encodeURIComponent(id)}/permissions`, {
+    method: "PUT",
+    body: { overrides },
+    csrf: true,
+  })
+}
+
 export function sendInvitation(values) {
   return authenticatedRequest("invitations", {
     method: "POST",

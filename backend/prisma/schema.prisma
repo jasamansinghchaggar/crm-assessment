@@ -66,15 +66,16 @@ model User {
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
   sessions            Session[]
-  invitations         Invitation[]            @relation("InvitedUser")
-  sentInvitations     Invitation[]            @relation("InvitationInviter")
+  permissionOverrides UserPermissionOverride[]
+  invitations         Invitation[]             @relation("InvitedUser")
+  sentInvitations     Invitation[]             @relation("InvitationInviter")
   passwordResetTokens PasswordResetToken[]
-  assignedLeads       Lead[]                  @relation("LeadAssignee")
-  createdLeads        Lead[]                  @relation("LeadCreator")
-  leadAssignmentsFrom LeadAssignmentHistory[] @relation("AssignmentFrom")
-  leadAssignmentsTo   LeadAssignmentHistory[] @relation("AssignmentTo")
-  leadAssignmentsMade LeadAssignmentHistory[] @relation("AssignmentActor")
-  leadStageChanges    LeadStageHistory[]      @relation("StageChangedBy")
+  assignedLeads       Lead[]                   @relation("LeadAssignee")
+  createdLeads        Lead[]                   @relation("LeadCreator")
+  leadAssignmentsFrom LeadAssignmentHistory[]  @relation("AssignmentFrom")
+  leadAssignmentsTo   LeadAssignmentHistory[]  @relation("AssignmentTo")
+  leadAssignmentsMade LeadAssignmentHistory[]  @relation("AssignmentActor")
+  leadStageChanges    LeadStageHistory[]       @relation("StageChangedBy")
 
   @@index([roleId])
   @@index([departmentId])
@@ -101,6 +102,19 @@ model Permission {
   updatedAt   DateTime @updatedAt
 
   rolePermissions RolePermission[]
+  userOverrides   UserPermissionOverride[]
+}
+
+model UserPermissionOverride {
+  userId       String
+  permissionId String
+  allowed      Boolean
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@index([permissionId])
 }
 
 model RolePermission {

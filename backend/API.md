@@ -182,28 +182,25 @@ Department names are trimmed, case-insensitively unique, and required.
 characters. Deleting a department unassigns its users (`departmentId` becomes
 `null`) but does not delete users or leads.
 
+### Individual user permissions
+
+`GET /api/users/:id/permissions` returns the permission catalog and the user's
+`inheritedPermissions`, `effectivePermissions`, and `overrides`. Both this
+endpoint and `PUT /api/users/:id/permissions` require `users:read` and
+`users:update`. PUT also requires CSRF and takes the complete set of exceptions:
+
+```json
+{"overrides":[{"permission":"leads:create","allowed":true},{"permission":"reports:read","allowed":false}]}
+```
+
+Omit a permission from `overrides` to inherit it from the role again. An empty
+array restores all role defaults. The caller cannot edit their own overrides,
+manage an account with permissions beyond their own, or grant an action they
+cannot perform. ADMIN, pending, and deleted accounts cannot receive overrides.
+Changing a user's role clears their overrides. Changes are applied on the next
+authenticated API request, including requests from existing sessions.
+
 ### Roles
-
-Role management preserves the existing assignment list. `GET /api/roles/management`
-requires `roles:read` and returns `data: { roles, permissions }`. Roles include
-`id`, `name`, `description`, `permissions` (permission names), `builtIn`,
-`canEdit`, and `canDelete`. The permission catalog contains `name` and
-`description` for each action.
-
-| Method | Path | Permission | Success |
-| --- | --- | --- | --- |
-| POST | `/api/roles` | `roles:create` | `201`, `data: { role }` |
-| PATCH | `/api/roles/:id` | `roles:update` | `200`, `data: { role }` |
-| DELETE | `/api/roles/:id` | `roles:delete` | `200`, `data: { id }` |
-
-Mutations require authentication and the CSRF header. Create takes a `name`,
-optional nullable `description`, and a `permissions` array. PATCH accepts any
-of those fields; a supplied `permissions` array replaces the role's grants.
-Custom names use uppercase identifiers such as `SALES_ANALYST`. Unknown or
-duplicate permissions return `422`. Managing roles beyond the caller's grants
-returns `403`. Built-in role names and deletion are protected, as are all ADMIN
-permissions. Roles referenced by users or invitations cannot be deleted.
-Conflicts return `409`; missing roles return `404`.
 
 `GET /api/roles` requires `roles:read` and returns `data: { roles }` containing
 roles the caller may assign (`id`, `name`), using the same privilege rule as
