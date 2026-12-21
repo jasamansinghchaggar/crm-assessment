@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { IconBuilding, IconCircleCheck, IconMail, IconSitemap } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
@@ -37,12 +37,7 @@ function SummaryCard({ link, title, description, action, metric, children }) {
   const Icon = link?.icon
 
   return (
-    <Card
-      className={cn(
-        "justify-between",
-        !children && "sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-      )}
-    >
+    <Card className="justify-between">
       <CardHeader>
         <h2 className="flex items-center gap-2 text-lg font-medium">
           {Icon && <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />}
@@ -57,16 +52,25 @@ function SummaryCard({ link, title, description, action, metric, children }) {
           </CardAction>
         )}
       </CardHeader>
-      <CardContent
-        className={cn(
-          "flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8",
-          !children && "sm:border-t-0 sm:pt-0"
-        )}
-      >
+      <CardContent className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8">
         <div className="shrink-0 sm:w-32">{metric}</div>
         {children}
       </CardContent>
     </Card>
+  )
+}
+
+function SummaryDetail({ icon: Icon, title, children }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-start gap-3 rounded-lg bg-muted/50 p-3">
+      <div className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground">
+        <Icon aria-hidden="true" className="size-5" />
+      </div>
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{children}</p>
+      </div>
+    </div>
   )
 }
 
@@ -174,29 +178,49 @@ export function DashboardOverview({ links, onSessionEnded }) {
 
   if (summary?.invitations) {
     const invitationsLink = links.find(({ path }) => path.endsWith("/invitations"))
+    const { pending } = summary.invitations
     cards.push(
       <SummaryCard
         key="invitations"
         link={invitationsLink}
         title="Invitations"
-        description="Pending invitations you can manage."
+        description="Track invitations sent to new teammates."
         action="View invitations"
-        metric={<Metric label="Pending invitations" value={summary.invitations.pending} />}
-      />
+        metric={<Metric label="Pending invitations" value={pending} />}
+      >
+        <SummaryDetail
+          icon={pending > 0 ? IconMail : IconCircleCheck}
+          title={pending > 0 ? "Awaiting acceptance" : "No pending invitations"}
+        >
+          {pending > 0
+            ? "Invited teammates haven’t accepted these invitations yet."
+            : "There are no outstanding invitations you can manage."}
+        </SummaryDetail>
+      </SummaryCard>
     )
   }
 
   if (summary?.departments) {
     const departmentsLink = links.find(({ path }) => path.endsWith("/departments"))
+    const { total } = summary.departments
     cards.push(
       <SummaryCard
         key="departments"
         link={departmentsLink}
         title="Departments"
-        description="Departments configured in the workspace."
+        description="See how your workspace is organized."
         action="View departments"
-        metric={<Metric label="Total departments" value={summary.departments.total} />}
-      />
+        metric={<Metric label="Total departments" value={total} />}
+      >
+        <SummaryDetail
+          icon={total > 0 ? IconSitemap : IconBuilding}
+          title={total > 0 ? "Workspace structure" : "No departments yet"}
+        >
+          {total > 0
+            ? "Departments group team members in the team directory."
+            : "Departments will appear here once they’re set up."}
+        </SummaryDetail>
+      </SummaryCard>
     )
   }
 
