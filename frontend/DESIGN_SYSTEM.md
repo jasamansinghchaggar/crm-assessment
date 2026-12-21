@@ -1,6 +1,6 @@
 # CRM - Design System & UI Style Guide
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Author:** Jasaman Singh Chaggar  
 **Project:** Customer Relationship Management and Lead Tracking System  
 **Design reference:** [Figma - CRM Design System](https://www.figma.com/design/tPFKWfSuwOL9ea50AnPEX3)
@@ -9,10 +9,12 @@
 
 The CRM uses a minimal, professional, warm-neutral design system built around shadcn/ui, React, Vite and Tailwind CSS. The interface prioritizes readable data, consistent interactions and clear sales workflows across dashboards, lead management, pipelines, follow-ups and reports.
 
+The UI supports 4 color themes (2 light, 2 dark) selectable from the header theme picker. Theme selection is persisted in local storage (`theme`) and applied to the document root.
+
 ## 2. Typography
 
-- **Instrument Serif:** prominent headings and display text; regular 400 and italic 400.
-- **Roboto:** body, navigation, forms, buttons, tables, badges and numerical metrics; regular 400, medium 500 and bold 700.
+- **Instrument Serif:** prominent headings and display text; regular 400 and italic 400 (`@fontsource/instrument-serif`).
+- **Roboto Variable:** body, navigation, forms, buttons, tables, badges and numerical metrics (`@fontsource-variable/roboto`).
 
 | Role                     | Family           | Size | Line height | Weight |
 | ------------------------ | ---------------- | ---: | ----------: | -----: |
@@ -30,62 +32,219 @@ The CRM uses a minimal, professional, warm-neutral design system built around sh
 
 ## 3. Color palette
 
-The color palette is taken from shadcn/ui, and the colors are in `oklch(...)`:
+The color palette is implemented as CSS custom properties in `frontend/src/index.css` using `oklch(...)` values, with Tailwind tokens mapped in `@theme inline`.
 
-| CSS token                      | Light               | Dark                |
-| ------------------------------ | ------------------- | ------------------- |
-| `--background`                 | 1 0 0               | 0.147 0.004 49.25   |
-| `--foreground`                 | 0.147 0.004 49.25   | 0.985 0.001 106.423 |
-| `--card`                       | 1 0 0               | 0.216 0.006 56.043  |
-| `--card-foreground`            | 0.147 0.004 49.25   | 0.985 0.001 106.423 |
-| `--popover`                    | 1 0 0               | 0.216 0.006 56.043  |
-| `--popover-foreground`         | 0.147 0.004 49.25   | 0.985 0.001 106.423 |
-| `--primary`                    | 0.216 0.006 56.043  | 0.923 0.003 48.717  |
-| `--primary-foreground`         | 0.985 0.001 106.423 | 0.216 0.006 56.043  |
-| `--secondary`                  | 0.97 0.001 106.424  | 0.268 0.007 34.298  |
-| `--secondary-foreground`       | 0.216 0.006 56.043  | 0.985 0.001 106.423 |
-| `--muted`                      | 0.97 0.001 106.424  | 0.268 0.007 34.298  |
-| `--muted-foreground`           | 0.553 0.013 58.071  | 0.709 0.01 56.259   |
-| `--accent`                     | 0.97 0.001 106.424  | 0.268 0.007 34.298  |
-| `--accent-foreground`          | 0.216 0.006 56.043  | 0.985 0.001 106.423 |
-| `--destructive`                | 0.577 0.245 27.325  | 0.704 0.191 22.216  |
-| `--border`                     | 0.923 0.003 48.717  | 1 0 0 / 10%         |
-| `--input`                      | 0.923 0.003 48.717  | 1 0 0 / 15%         |
-| `--ring`                       | 0.709 0.01 56.259   | 0.553 0.013 58.071  |
-| `--sidebar`                    | 0.985 0.001 106.423 | 0.216 0.006 56.043  |
-| `--sidebar-foreground`         | 0.147 0.004 49.25   | 0.985 0.001 106.423 |
-| `--sidebar-primary`            | 0.216 0.006 56.043  | 0.488 0.243 264.376 |
-| `--sidebar-primary-foreground` | 0.985 0.001 106.423 | 0.985 0.001 106.423 |
-| `--sidebar-accent`             | 0.97 0.001 106.424  | 0.268 0.007 34.298  |
-| `--sidebar-accent-foreground`  | 0.216 0.006 56.043  | 0.985 0.001 106.423 |
-| `--sidebar-border`             | 0.923 0.003 48.717  | 1 0 0 / 10%         |
-| `--sidebar-ring`               | 0.709 0.01 56.259   | 0.553 0.013 58.071  |
+### Themes
 
-### Chart colors (both themes)
+| ID | Label | Mode | Root selector/class |
+| --- | --- | --- | --- |
+| `light` | Light | Light | `:root` (default) / `.light` |
+| `dark` | Dark | Dark | `.dark` |
+| `lavender` | Lavender | Light | `.lavender` |
+| `aubergine` | Aubergine | Dark | `.aubergine` (also applies `.dark` for dark variants) |
 
-| Token       | OKLCH                       |
-| ----------- | --------------------------- |
-| `--chart-1` | `oklch(0.869 0.005 56.366)` |
-| `--chart-2` | `oklch(0.553 0.013 58.071)` |
-| `--chart-3` | `oklch(0.444 0.011 73.639)` |
-| `--chart-4` | `oklch(0.374 0.01 67.558)`  |
-| `--chart-5` | `oklch(0.268 0.007 34.298)` |
+Dark themes activate Tailwind `dark:` variants via `@custom-variant dark (&:is(.dark, .aubergine *))`.
+
+### Core tokens (all themes)
+
+All four themes define the same token set:
+
+| Token | Purpose |
+| --- | --- |
+| `--background`, `--foreground` | App background/text |
+| `--card`, `--card-foreground` | Card surfaces |
+| `--popover`, `--popover-foreground` | Popovers/menus |
+| `--primary`, `--primary-foreground` | Primary actions |
+| `--secondary`, `--secondary-foreground` | Secondary surfaces/actions |
+| `--muted`, `--muted-foreground` | Muted surfaces/text |
+| `--accent`, `--accent-foreground` | Accent/hover surfaces |
+| `--destructive`, `--destructive-foreground` | Destructive actions/errors |
+| `--border`, `--input`, `--ring` | Borders, inputs, focus ring |
+| `--chart-1` ... `--chart-5` | Chart/data colors |
+| `--lead-new`, `--lead-new-foreground` | Lead status: New |
+| `--lead-contacted`, `--lead-contacted-foreground` | Lead status: Contacted |
+| `--lead-qualified`, `--lead-qualified-foreground` | Lead status: Qualified |
+| `--sidebar`, `--sidebar-foreground` | Sidebar surface/text |
+| `--sidebar-primary`, `--sidebar-primary-foreground` | Sidebar primary |
+| `--sidebar-accent`, `--sidebar-accent-foreground` | Sidebar accent/active |
+| `--sidebar-border`, `--sidebar-ring` | Sidebar border/ring |
+| `--radius` | Base radius (`0.45rem`, defined on `:root`) |
+
+### Light (default, emerald/stone)
+
+| Token | Value |
+| --- | --- |
+| `--background` | `oklch(1 0 0)` |
+| `--foreground` | `oklch(0.153 0.006 107.1)` |
+| `--card` | `oklch(1 0 0)` |
+| `--card-foreground` | `oklch(0.153 0.006 107.1)` |
+| `--popover` | `oklch(1 0 0)` |
+| `--popover-foreground` | `oklch(0.153 0.006 107.1)` |
+| `--primary` | `oklch(0.508 0.118 165.612)` |
+| `--primary-foreground` | `oklch(0.979 0.021 166.113)` |
+| `--secondary` | `oklch(0.967 0.001 286.375)` |
+| `--secondary-foreground` | `oklch(0.21 0.006 285.885)` |
+| `--muted` | `oklch(0.966 0.005 106.5)` |
+| `--muted-foreground` | `oklch(0.58 0.031 107.3)` |
+| `--accent` | `oklch(0.966 0.005 106.5)` |
+| `--accent-foreground` | `oklch(0.228 0.013 107.4)` |
+| `--destructive` | `oklch(0.577 0.245 27.325)` |
+| `--destructive-foreground` | `oklch(0.985 0 0)` |
+| `--border` | `oklch(0.93 0.007 106.5)` |
+| `--input` | `oklch(0.93 0.007 106.5)` |
+| `--ring` | `oklch(0.737 0.021 106.9)` |
+| `--chart-1` | `oklch(0.845 0.143 164.978)` |
+| `--chart-2` | `oklch(0.696 0.17 162.48)` |
+| `--chart-3` | `oklch(0.596 0.145 163.225)` |
+| `--chart-4` | `oklch(0.508 0.118 165.612)` |
+| `--chart-5` | `oklch(0.432 0.095 166.913)` |
+| `--lead-new` | `oklch(0.966 0.005 106.5)` |
+| `--lead-new-foreground` | `oklch(0.153 0.006 107.1)` |
+| `--lead-contacted` | `oklch(0.952 0.035 85)` |
+| `--lead-contacted-foreground` | `oklch(0.47 0.09 70)` |
+| `--lead-qualified` | `oklch(0.945 0.04 160)` |
+| `--lead-qualified-foreground` | `oklch(0.43 0.09 162)` |
+| `--sidebar` | `oklch(0.988 0.003 106.5)` |
+| `--sidebar-foreground` | `oklch(0.153 0.006 107.1)` |
+| `--sidebar-primary` | `oklch(0.596 0.145 163.225)` |
+| `--sidebar-primary-foreground` | `oklch(0.979 0.021 166.113)` |
+| `--sidebar-accent` | `oklch(0.966 0.005 106.5)` |
+| `--sidebar-accent-foreground` | `oklch(0.228 0.013 107.4)` |
+| `--sidebar-border` | `oklch(0.93 0.007 106.5)` |
+| `--sidebar-ring` | `oklch(0.737 0.021 106.9)` |
+
+### Dark (emerald/stone)
+
+| Token | Value |
+| --- | --- |
+| `--background` | `oklch(0.153 0.006 107.1)` |
+| `--foreground` | `oklch(0.988 0.003 106.5)` |
+| `--card` | `oklch(0.228 0.013 107.4)` |
+| `--card-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--popover` | `oklch(0.228 0.013 107.4)` |
+| `--popover-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--primary` | `oklch(0.432 0.095 166.913)` |
+| `--primary-foreground` | `oklch(0.979 0.021 166.113)` |
+| `--secondary` | `oklch(0.274 0.006 286.033)` |
+| `--secondary-foreground` | `oklch(0.985 0 0)` |
+| `--muted` | `oklch(0.286 0.016 107.4)` |
+| `--muted-foreground` | `oklch(0.737 0.021 106.9)` |
+| `--accent` | `oklch(0.286 0.016 107.4)` |
+| `--accent-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--destructive` | `oklch(0.704 0.191 22.216)` |
+| `--destructive-foreground` | `oklch(0.985 0 0)` |
+| `--border` | `oklch(1 0 0 / 10%)` |
+| `--input` | `oklch(1 0 0 / 15%)` |
+| `--ring` | `oklch(0.58 0.031 107.3)` |
+| `--chart-1` | `oklch(0.845 0.143 164.978)` |
+| `--chart-2` | `oklch(0.696 0.17 162.48)` |
+| `--chart-3` | `oklch(0.596 0.145 163.225)` |
+| `--chart-4` | `oklch(0.508 0.118 165.612)` |
+| `--chart-5` | `oklch(0.432 0.095 166.913)` |
+| `--lead-new` | `oklch(0.286 0.016 107.4)` |
+| `--lead-new-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--lead-contacted` | `oklch(0.35 0.04 75)` |
+| `--lead-contacted-foreground` | `oklch(0.87 0.07 85)` |
+| `--lead-qualified` | `oklch(0.35 0.05 160)` |
+| `--lead-qualified-foreground` | `oklch(0.87 0.07 160)` |
+| `--sidebar` | `oklch(0.228 0.013 107.4)` |
+| `--sidebar-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--sidebar-primary` | `oklch(0.696 0.17 162.48)` |
+| `--sidebar-primary-foreground` | `oklch(0.262 0.051 172.552)` |
+| `--sidebar-accent` | `oklch(0.286 0.016 107.4)` |
+| `--sidebar-accent-foreground` | `oklch(0.988 0.003 106.5)` |
+| `--sidebar-border` | `oklch(1 0 0 / 10%)` |
+| `--sidebar-ring` | `oklch(0.58 0.031 107.3)` |
+
+### Lavender (light)
+
+| Token | Value |
+| --- | --- |
+| `--background` | `oklch(0.9731 0.0069 304.24)` |
+| `--foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--card` | `oklch(1 0 0)` |
+| `--card-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--popover` | `oklch(1 0 0)` |
+| `--popover-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--primary` | `oklch(0.4923 0.0718 302.62)` |
+| `--primary-foreground` | `oklch(1 0 0)` |
+| `--secondary` | `oklch(0.9329 0.023 308.19)` |
+| `--secondary-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--muted` | `oklch(0.9602 0.0102 311.18)` |
+| `--muted-foreground` | `oklch(0.4862 0.0371 307.61)` |
+| `--accent` | `oklch(0.9329 0.023 308.19)` |
+| `--accent-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--destructive` | `oklch(0.5142 0.1336 7.64)` |
+| `--destructive-foreground` | `oklch(1 0 0)` |
+| `--border` | `oklch(0.9171 0.0206 311.08)` |
+| `--input` | `oklch(0.8324 0.0371 308.8)` |
+| `--ring` | `oklch(0.5797 0.0759 304.16)` |
+| `--chart-1` | `oklch(0.5341 0.1 302.14)` |
+| `--chart-2` | `oklch(0.5354 0.0664 170.83)` |
+| `--chart-3` | `oklch(0.5544 0.0684 258.31)` |
+| `--chart-4` | `oklch(0.5803 0.0986 61.65)` |
+| `--chart-5` | `oklch(0.5526 0.1128 353.83)` |
+| `--lead-new` | `oklch(0.9602 0.0102 311.18)` |
+| `--lead-new-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--lead-contacted` | `oklch(0.9426 0.0286 84.59)` |
+| `--lead-contacted-foreground` | `oklch(0.4509 0.0744 78.26)` |
+| `--lead-qualified` | `oklch(0.937 0.0265 159.57)` |
+| `--lead-qualified-foreground` | `oklch(0.4241 0.0578 159.66)` |
+| `--sidebar` | `oklch(1 0 0)` |
+| `--sidebar-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--sidebar-primary` | `oklch(0.4923 0.0718 302.62)` |
+| `--sidebar-primary-foreground` | `oklch(1 0 0)` |
+| `--sidebar-accent` | `oklch(0.9329 0.023 308.19)` |
+| `--sidebar-accent-foreground` | `oklch(0.2936 0.0339 304.69)` |
+| `--sidebar-border` | `oklch(0.9171 0.0206 311.08)` |
+| `--sidebar-ring` | `oklch(0.5797 0.0759 304.16)` |
+
+### Aubergine (dark)
+
+| Token | Value |
+| --- | --- |
+| `--background` | `oklch(0.2172 0.0198 298.48)` |
+| `--foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--card` | `oklch(0.2591 0.0283 296.61)` |
+| `--card-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--popover` | `oklch(0.2591 0.0283 296.61)` |
+| `--popover-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--primary` | `oklch(0.8089 0.064 303.61)` |
+| `--primary-foreground` | `oklch(0.2723 0.0341 302.01)` |
+| `--secondary` | `oklch(0.3048 0.0406 302.82)` |
+| `--secondary-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--muted` | `oklch(0.289 0.0353 301.11)` |
+| `--muted-foreground` | `oklch(0.7839 0.0347 308.87)` |
+| `--accent` | `oklch(0.3254 0.0544 303.44)` |
+| `--accent-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--destructive` | `oklch(0.754 0.1038 4.39)` |
+| `--destructive-foreground` | `oklch(0.2668 0.0618 0.63)` |
+| `--border` | `oklch(0.3506 0.0361 305.1)` |
+| `--input` | `oklch(0.4375 0.0468 308.08)` |
+| `--ring` | `oklch(0.725 0.09 304.82)` |
+| `--chart-1` | `oklch(0.7781 0.0861 302.28)` |
+| `--chart-2` | `oklch(0.7843 0.0723 165.81)` |
+| `--chart-3` | `oklch(0.7843 0.0645 264.1)` |
+| `--chart-4` | `oklch(0.7877 0.074 69.81)` |
+| `--chart-5` | `oklch(0.7735 0.0828 348.66)` |
+| `--lead-new` | `oklch(0.289 0.0353 301.11)` |
+| `--lead-new-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--lead-contacted` | `oklch(0.3569 0.0362 85.18)` |
+| `--lead-contacted-foreground` | `oklch(0.8717 0.0704 85.24)` |
+| `--lead-qualified` | `oklch(0.3618 0.0384 161)` |
+| `--lead-qualified-foreground` | `oklch(0.8744 0.0551 154.9)` |
+| `--sidebar` | `oklch(0.2591 0.0283 296.61)` |
+| `--sidebar-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--sidebar-primary` | `oklch(0.8089 0.064 303.61)` |
+| `--sidebar-primary-foreground` | `oklch(0.2723 0.0341 302.01)` |
+| `--sidebar-accent` | `oklch(0.3254 0.0544 303.44)` |
+| `--sidebar-accent-foreground` | `oklch(0.9414 0.0168 304.8)` |
+| `--sidebar-border` | `oklch(0.3506 0.0361 305.1)` |
+| `--sidebar-ring` | `oklch(0.725 0.09 304.82)` |
 
 ### Lead-stage colors
 
-The component specimens use tinted status badges.
-
-| Stage       | Color family |
-| ----------- | ------------ |
-| New         | Neutral gray |
-| Contacted   | Blue         |
-| Qualified   | Cyan         |
-| Proposal    | Violet       |
-| Negotiation | Amber        |
-| Won         | Green        |
-| Lost        | Red          |
-
-Use the same stage label and semantic color throughout tables, pipeline cards and lead details. Never rely on color alone.
+Lead status tokens are defined per theme (`--lead-new`, `--lead-contacted`, `--lead-qualified` and their foregrounds). Use the same stage label and semantic color throughout tables, pipeline cards and lead details. Never rely on color alone.
 
 ## 4. Spacing
 
@@ -146,3 +305,11 @@ The following are acceptance targets, not claims of completed accessibility test
 - Communicate errors and statuses with text, not color alone.
 - Verify both light and dark themes, responsive layouts and font loading.
 - Use semantic HTML and appropriate shadcn primitives; do not assume a component is accessible without testing its usage.
+
+## 9. Theme picker
+
+- The header exposes a theme picker (`ThemeToggle`) with the 4 supported themes: Light, Dark, Lavender, Aubergine.
+- The picker uses an accessible select trigger (`aria-label="Color theme"`) and labeled options with color swatches.
+- The selected theme is stored in local storage key `theme`.
+- Backward compatibility: a previously stored `system` value is still resolved to light/dark.
+- Keyboard shortcut: pressing `d` (outside editable targets/modifiers) toggles between base light and dark themes.

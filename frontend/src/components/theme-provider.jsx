@@ -1,7 +1,16 @@
 import * as React from "react"
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
-const THEME_VALUES = ["dark", "light", "system"]
+const THEME_VALUES = ["light", "dark", "lavender", "aubergine", "system"]
+const DARK_THEMES = new Set(["dark", "aubergine"])
+const THEME_CLASSES = ["light", "dark", "lavender", "aubergine"]
+
+export const THEMES = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "lavender", label: "Lavender" },
+  { value: "aubergine", label: "Aubergine" },
+]
 
 const ThemeProviderContext = React.createContext(undefined)
 
@@ -19,6 +28,10 @@ function getSystemTheme() {
   }
 
   return "light"
+}
+
+function resolveTheme(theme) {
+  return theme === "system" ? getSystemTheme() : theme
 }
 
 function disableTransitionsTemporarily() {
@@ -86,14 +99,17 @@ export function ThemeProvider({
   const applyTheme = React.useCallback(
     (nextTheme) => {
       const root = document.documentElement
-      const resolvedTheme =
-        nextTheme === "system" ? getSystemTheme() : nextTheme
+      const resolvedTheme = resolveTheme(nextTheme)
       const restoreTransitions = disableTransitionOnChange
         ? disableTransitionsTemporarily()
         : null
 
-      root.classList.remove("light", "dark")
+      root.classList.remove(...THEME_CLASSES)
       root.classList.add(resolvedTheme)
+      if (DARK_THEMES.has(resolvedTheme)) {
+        root.classList.add("dark")
+      }
+      root.style.colorScheme = DARK_THEMES.has(resolvedTheme) ? "dark" : "light"
 
       if (restoreTransitions) {
         restoreTransitions()
@@ -140,14 +156,8 @@ export function ThemeProvider({
       }
 
       setThemeState((currentTheme) => {
-        const nextTheme =
-          currentTheme === "dark"
-            ? "light"
-            : currentTheme === "light"
-              ? "dark"
-              : getSystemTheme() === "dark"
-                ? "light"
-                : "dark"
+        const resolvedTheme = resolveTheme(currentTheme)
+        const nextTheme = DARK_THEMES.has(resolvedTheme) ? "light" : "dark"
 
         localStorage.setItem(storageKey, nextTheme)
         return nextTheme
@@ -189,6 +199,7 @@ export function ThemeProvider({
   const value = React.useMemo(
     () => ({
       theme,
+      resolvedTheme: resolveTheme(theme),
       setTheme,
     }),
     [theme, setTheme]
