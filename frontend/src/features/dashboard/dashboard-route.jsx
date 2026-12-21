@@ -3,12 +3,15 @@ import {
   IconLayoutDashboard,
   IconMailPlus,
   IconShieldLock,
+  IconUserSearch,
   IconUsers,
 } from "@tabler/icons-react"
-import { Navigate, useLocation } from "react-router"
+import { matchPath, Navigate, useLocation } from "react-router"
 
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
+import { LeadDetail } from "@/features/leads/lead-detail"
+import { LeadsList } from "@/features/leads/leads-list"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
 import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
@@ -28,6 +31,17 @@ export default function DashboardRoute({
   const permissions = user.permissions ?? []
   const links = [
     { path: home, label: "Overview", icon: IconLayoutDashboard },
+    ...(dashboard && permissions.includes("leads:read")
+      ? [
+          {
+            path: `${home}/leads`,
+            label: "Leads",
+            icon: IconUserSearch,
+            description: "Track new contacts through the pipeline.",
+            Component: LeadsList,
+          },
+        ]
+      : []),
     ...(dashboard && permissions.includes("users:invite")
       ? [
           {
@@ -71,6 +85,30 @@ export default function DashboardRoute({
       Component: SecurityPage,
     },
   ]
+  const leadsPath = `${home}/leads`
+  const detailMatch = links.some(({ path }) => path === leadsPath)
+    ? matchPath({ path: `${leadsPath}/:leadId`, end: true }, pathname)
+    : null
+  if (detailMatch) {
+    return (
+      <DashboardLayout
+        dashboardLabel={dashboard?.label ?? "Account"}
+        links={links}
+        activePath={leadsPath}
+        title="Lead details"
+        description="Review contact details, stage, assignment and history."
+        onSignOut={onSignOut}
+      >
+        <LeadDetail
+          leadId={detailMatch.params.leadId}
+          home={home}
+          permissions={permissions}
+          onSessionEnded={onSessionEnded}
+        />
+      </DashboardLayout>
+    )
+  }
+
   const current = links.find(({ path }) => path === pathname)
   if (!current) return <Navigate to={home} replace />
 
@@ -100,6 +138,7 @@ export default function DashboardRoute({
           onSessionEnded={onSessionEnded}
           permissions={permissions}
           currentUserId={user.id}
+          home={home}
         />
       ) : (
         <DashboardOverview links={links.slice(1)} />
