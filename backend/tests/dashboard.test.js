@@ -48,6 +48,16 @@ function createLeadRequest(client, csrf, overrides = {}) {
     })
 }
 
+function createLeadRecord(createdById, overrides = {}) {
+  return prisma.lead.create({
+    data: {
+      contactName: "Test Contact",
+      createdById,
+      ...overrides,
+    },
+  })
+}
+
 describe("dashboard summary", () => {
   it("requires authentication and dashboard access", async () => {
     const res = await api().get("/api/dashboard/summary")
@@ -111,11 +121,327 @@ describe("dashboard summary", () => {
 
     assert.equal(res.status, 200)
     const { summary } = res.body.data
-    assert.deepEqual(Object.keys(summary).sort(), ["leads"])
+    assert.deepEqual(Object.keys(summary).sort(), ["conversion", "leads"])
     assert.equal(summary.leads.total, 1)
     assert.equal(summary.leads.byStatus.NEW, 1)
+    assert.equal(summary.conversion.closed, 0)
+    assert.equal(summary.conversion.rate, null)
     assert.equal(summary.team, undefined)
     assert.equal(summary.invitations, undefined)
     assert.equal(summary.departments, undefined)
+  })
+})
+
+describe("dashboard conversion metrics", () => {
+  it("calculates conversion for an IST month with inclusive start and exclusive end", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client } = await loginAs(admin)
+
+    await createLeadRecord(admin.id, {
+      contactName: "First instant",
+      stage: "WON",
+      closedAt: new Date("2026-11-30T18:30:00.000Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Last instant",
+      stage: "LOST",
+      closedAt: new Date("2026-12-31T18:29:59.999Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Before start",
+      stage: "WON",
+      closedAt: new Date("2026-11-30T18:29:59.999Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "At end",
+      stage: "LOST",
+      closedAt: new Date("2026-12-31T18:30:00.000Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Missing closed date",
+      stage: "WON",
+      closedAt: null,
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Open lead",
+      stage: "QUALIFIED",
+    })
+
+    const res = await client.get("/api/dashboard/summary?period=2026-12")
+
+    assert.equal(res.status, 200)
+    assert.deepEqual(res.body.data.summary.conversion, {
+      period: "2026-12",
+      label: "December 2026 IST",
+      start: "2026-11-30T18:30:00.000Z",
+      end: "2026-12-31T18:30:00.000Z",
+      won: 1,
+      lost: 1,
+      closed: 2,
+      rate: 0.5,
+    })
+  })
+
+  it("returns a null rate for zero closed leads and rejects malformed periods", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client } = await loginAs(admin)
+
+    const empty = await client.get("/api/dashboard/summary?period=2025-01")
+
+    assert.equal(empty.status, 200)
+    assert.deepEqual(empty.body.data.summary.conversion, {
+      period: "2025-01",
+      label: "January 2025 IST",
+      start: "2024-12-31T18:30:00.000Z",
+      end: "2025-01-31T18:30:00.000Z",
+      won: 0,
+      lost: 0,
+      closed: 0,
+      rate: null,
+    })
+
+    for (const period of [
+      "2026-13",
+      "2026-00",
+      "2026-1",
+      "2026-12-01",
+      "not-a-period",
+      "",
+    ]) {
+      const res = await client.get(
+        `/api/dashboard/summary?period=${encodeURIComponent(period)}`
+      )
+      assert.equal(res.status, 422)
+      assert.equal(res.body.error.code, "VALIDATION_ERROR")
+    }
+
+    const extra = await client.get(
+      "/api/dashboard/summary?period=2026-12&include=conversion"
+    )
+    assert.equal(extra.status, 422)
+  })
+
+  it("defaults the conversion period to the current month in IST", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client } = await loginAs(admin)
+
+    const dated = await client.get("/api/dashboard/summary")
+    assert.equal(dated.status, 200)
+
+    const { period, label } = dated.body.data.summary.conversion
+    assert.match(period, /^\d{4}-(0[1-9]|1[0-2])$/)
+    assert.match(label, /^[A-Z][a-z]+ \d{4} IST$/)
+
+    const explicit = await client.get(
+      `/api/dashboard/summary?period=${encodeURIComponent(period)}`
+    )
+    assert.equal(explicit.status, 200)
+    assert.equal(explicit.body.data.summary.conversion.period, period)
+  })
+
+  it("reflects stage changes and reopening through the next request", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client, csrf } = await loginAs(admin)
+
+    const created = await createLeadRequest(client, csrf, {
+      contactName: "Pipeline Lead",
+    })
+    assert.equal(created.status, 201)
+    const leadId = created.body.data.lead.id
+
+    const stageUrl = `/api/leads/${leadId}/stage`
+
+    const won = await client
+      .patch(stageUrl)
+      .set("x-csrf-token", csrf)
+      .send({ stage: "WON" })
+    assert.equal(won.status, 200)
+
+    let res = await client.get("/api/dashboard/summary")
+    assert.equal(res.body.data.summary.conversion.won, 1)
+    assert.equal(res.body.data.summary.conversion.lost, 0)
+    assert.equal(res.body.data.summary.conversion.closed, 1)
+    assert.equal(res.body.data.summary.conversion.rate, 1)
+
+    const lost = await client
+      .patch(stageUrl)
+      .set("x-csrf-token", csrf)
+      .send({ stage: "LOST" })
+    assert.equal(lost.status, 200)
+
+    res = await client.get("/api/dashboard/summary")
+    assert.equal(res.body.data.summary.conversion.won, 0)
+    assert.equal(res.body.data.summary.conversion.lost, 1)
+    assert.equal(res.body.data.summary.conversion.closed, 1)
+    assert.equal(res.body.data.summary.conversion.rate, 0)
+
+    const reopened = await client
+      .patch(stageUrl)
+      .set("x-csrf-token", csrf)
+      .send({ stage: "QUALIFIED" })
+    assert.equal(reopened.status, 200)
+
+    res = await client.get("/api/dashboard/summary")
+    assert.equal(res.body.data.summary.conversion.won, 0)
+    assert.equal(res.body.data.summary.conversion.lost, 0)
+    assert.equal(res.body.data.summary.conversion.closed, 0)
+    assert.equal(res.body.data.summary.conversion.rate, null)
+  })
+
+  it("reflects closing-date changes on the next request", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client } = await loginAs(admin)
+    const lead = await createLeadRecord(admin.id, {
+      stage: "WON",
+      closedAt: new Date("2026-12-15T10:00:00.000Z"),
+    })
+
+    let res = await client.get("/api/dashboard/summary?period=2026-12")
+    assert.equal(res.body.data.summary.conversion.won, 1)
+
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { closedAt: new Date("2027-01-15T10:00:00.000Z") },
+    })
+
+    res = await client.get("/api/dashboard/summary?period=2026-12")
+    assert.equal(res.body.data.summary.conversion.won, 0)
+    assert.equal(res.body.data.summary.conversion.closed, 0)
+    assert.equal(res.body.data.summary.conversion.rate, null)
+
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: {
+        stage: "LOST",
+        closedAt: new Date("2026-12-16T10:00:00.000Z"),
+      },
+    })
+
+    res = await client.get("/api/dashboard/summary?period=2026-12")
+    assert.equal(res.body.data.summary.conversion.won, 0)
+    assert.equal(res.body.data.summary.conversion.lost, 1)
+    assert.equal(res.body.data.summary.conversion.closed, 1)
+    assert.equal(res.body.data.summary.conversion.rate, 0)
+  })
+
+  it("applies lead visibility for every built-in role including unassigned leads", async () => {
+    const deptA = await prisma.department.create({ data: { name: "Team A" } })
+    const deptB = await prisma.department.create({ data: { name: "Team B" } })
+
+    const admin = await makeUser("ADMIN")
+    const viewer = await makeUser("VIEWER")
+    const managerA = await makeUser("SALES_MANAGER", {
+      departmentId: deptA.id,
+    })
+    const managerWithoutDepartment = await makeUser("SALES_MANAGER")
+    const repA = await makeUser("SALES_REP", { departmentId: deptA.id })
+    const repB = await makeUser("SALES_REP", { departmentId: deptB.id })
+
+    const inPeriod = new Date("2026-12-10T10:00:00.000Z")
+
+    await createLeadRecord(admin.id, {
+      contactName: "Rep A Won",
+      stage: "WON",
+      closedAt: inPeriod,
+      assignedToId: repA.id,
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Rep B Lost",
+      stage: "LOST",
+      closedAt: inPeriod,
+      assignedToId: repB.id,
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Unassigned Won",
+      stage: "WON",
+      closedAt: inPeriod,
+    })
+
+    async function conversionFor(user) {
+      const { client } = await loginAs(user)
+      const res = await client.get("/api/dashboard/summary?period=2026-12")
+      assert.equal(res.status, 200)
+      return res.body.data.summary.conversion
+    }
+
+    const adminConversion = await conversionFor(admin)
+    assert.equal(adminConversion.won, 2)
+    assert.equal(adminConversion.lost, 1)
+    assert.equal(adminConversion.closed, 3)
+
+    const viewerConversion = await conversionFor(viewer)
+    assert.equal(viewerConversion.won, 2)
+    assert.equal(viewerConversion.lost, 1)
+    assert.equal(viewerConversion.closed, 3)
+
+    const managerConversion = await conversionFor(managerA)
+    assert.equal(managerConversion.won, 2)
+    assert.equal(managerConversion.lost, 0)
+    assert.equal(managerConversion.closed, 2)
+
+    const managerNoDeptConversion = await conversionFor(managerWithoutDepartment)
+    assert.equal(managerNoDeptConversion.won, 1)
+    assert.equal(managerNoDeptConversion.lost, 0)
+    assert.equal(managerNoDeptConversion.closed, 1)
+
+    const repAConversion = await conversionFor(repA)
+    assert.equal(repAConversion.won, 1)
+    assert.equal(repAConversion.lost, 0)
+    assert.equal(repAConversion.closed, 1)
+
+    const repBConversion = await conversionFor(repB)
+    assert.equal(repBConversion.won, 0)
+    assert.equal(repBConversion.lost, 1)
+    assert.equal(repBConversion.closed, 1)
+  })
+
+  it("hides conversion data from users without leads:read", async () => {
+    const dashboardPermission = await prisma.permission.findUniqueOrThrow({
+      where: { name: "dashboard:read" },
+    })
+    const role = await prisma.role.create({
+      data: {
+        name: "Dashboard only",
+        nameKey: "dashboard only",
+        scope: "OWN",
+        rolePermissions: {
+          create: [{ permissionId: dashboardPermission.id }],
+        },
+      },
+    })
+    const user = await makeUser(role)
+    const admin = await makeUser("ADMIN")
+    await createLeadRecord(admin.id, {
+      stage: "WON",
+      closedAt: new Date("2026-12-10T10:00:00.000Z"),
+    })
+
+    const { client } = await loginAs(user)
+    const res = await client.get("/api/dashboard/summary?period=2026-12")
+
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.summary.leads, undefined)
+    assert.equal(res.body.data.summary.conversion, undefined)
+    assert.deepEqual(res.body.data.summary, {})
+  })
+
+  it("rejects unauthenticated and unauthorized conversion requests", async () => {
+    const unauthenticated = await api().get(
+      "/api/dashboard/summary?period=2026-12"
+    )
+    assert.equal(unauthenticated.status, 401)
+
+    const rep = await makeUser("SALES_REP")
+    const dashboardPermission = await prisma.permission.findUniqueOrThrow({
+      where: { name: "dashboard:read" },
+    })
+    await prisma.rolePermission.deleteMany({
+      where: { roleId: rep.roleId, permissionId: dashboardPermission.id },
+    })
+
+    const { client } = await loginAs(rep)
+    const res = await client.get("/api/dashboard/summary?period=2026-12")
+    assert.equal(res.status, 403)
+    assert.equal(res.body.error.code, "FORBIDDEN")
   })
 })

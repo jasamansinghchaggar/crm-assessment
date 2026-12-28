@@ -1,18 +1,36 @@
 import { prisma } from "@/config/prisma.js"
+import { CLOSED_STAGES } from "@/constants/lead.js"
 import { leadVisibilityWhere } from "@/policies/lead.policy.js"
 import { listAssignableRoles } from "@/services/role.service.js"
+import { resolveIstMonthPeriod } from "@/utils/ist-period.js"
 
-export async function getDashboardSummary(actor) {
+export async function getDashboardSummary(actor, query = {}) {
   const permissions = actor.permissions ?? []
   const summary = {}
 
   if (permissions.includes("leads:read")) {
-    const where = { AND: [leadVisibilityWhere(actor)] }
-    const grouped = await prisma.lead.groupBy({
-      by: ["stage"],
-      where,
-      _count: { _all: true },
-    })
+    const visibility = leadVisibilityWhere(actor)
+    const period = resolveIstMonthPeriod(query.period)
+    const [grouped, closedGrouped] = await Promise.all([
+      prisma.lead.groupBy({
+        by: ["stage"],
+        where: { AND: [visibility] },
+        _count: { _all: true },
+      }),
+      prisma.lead.groupBy({
+        by: ["stage"],
+        where: {
+          AND: [
+            visibility,
+            {
+              stage: { in: CLOSED_STAGES },
+              closedAt: { gte: period.start, lt: period.end },
+            },
+          ],
+        },
+        _count: { _all: true },
+      }),
+    ])
 
     const byStatus = {}
     let total = 0
@@ -22,6 +40,25 @@ export async function getDashboardSummary(actor) {
     }
 
     summary.leads = { total, byStatus }
+
+    const closedByStage = {}
+    for (const row of closedGrouped) {
+      closedByStage[row.stage] = row._count._all
+    }
+    const won = closedByStage.WON ?? 0
+    const lost = closedByStage.LOST ?? 0
+    const closed = won + lost
+
+    summary.conversion = {
+      period: period.period,
+      label: period.label,
+      start: period.start.toISOString(),
+      end: period.end.toISOString(),
+      won,
+      lost,
+      closed,
+      rate: closed === 0 ? null : won / closed,
+    }
   }
 
   if (permissions.includes("users:read")) {

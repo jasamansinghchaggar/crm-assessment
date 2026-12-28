@@ -228,6 +228,8 @@ model Lead {
 
   @@index([stage])
   @@index([assignedToId])
+  @@index([stage, closedAt])
+  @@index([assignedToId, stage, closedAt])
   @@index([createdAt])
   @@index([email])
   @@index([company])

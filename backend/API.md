@@ -275,6 +275,57 @@ invitation pickers; `GET /api/roles` is the management directory.
 `pendingInvitationCount`, and `invitationCount`. Deleting a role is rejected
 rather than reassigning or deleting users.
 
+### Dashboard
+
+| Method | Endpoint                    | Access          |
+| ------ | --------------------------- | --------------- |
+| GET    | `/api/dashboard/summary`    | `dashboard:read` |
+
+`GET /api/dashboard/summary` returns `data: { summary }`. The summary contains
+only the sections the caller may access: `leads` (`{ total, byStatus }`) for
+`leads:read`, `team` for `users:read`, `invitations` for `users:invite`,
+`departments` for `departments:read`, and `conversion` for `leads:read`.
+
+The endpoint accepts an optional `period=YYYY-MM` query parameter selecting the
+reporting month in **Asia/Kolkata (IST)**. It defaults to the current IST month.
+Malformed periods and unknown query parameters return `422 VALIDATION_ERROR`.
+
+When the caller has `leads:read`, `summary.conversion` contains:
+
+```json
+{
+  "period": "2026-12",
+  "label": "December 2026 IST",
+  "start": "2026-11-30T18:30:00.000Z",
+  "end": "2026-12-31T18:30:00.000Z",
+  "won": 3,
+  "lost": 1,
+  "closed": 4,
+  "rate": 0.75
+}
+```
+
+`start` is inclusive and `end` is exclusive; both are the UTC instants of the
+IST month boundaries. The counts include leads currently in `WON` or `LOST`
+whose `closedAt` falls inside that range, restricted by the caller's lead
+visibility scope. Open and reopened leads and closed-stage leads without a
+`closedAt` are excluded. `closed` is `won + lost`, and `rate` is
+`won / (won + lost)`, or `null` when `closed` is `0`.
+
+The migration `20261228010000_conversion_metrics` backfills missing `closedAt`
+values for closed-stage leads from their latest stage-history entry only when
+that entry transitions to the lead's current `WON`/`LOST` stage. Closed leads
+without such a matching latest event remain unset and are excluded until the
+closing date is repaired.
+
+Dashboard errors:
+
+| Status | Code              | Meaning                                        |
+| ------ | ----------------- | ---------------------------------------------- |
+| 401    | `UNAUTHENTICATED` | Missing or invalid session                     |
+| 403    | `FORBIDDEN`       | Caller lacks `dashboard:read`                  |
+| 422    | `VALIDATION_ERROR`| Invalid `period` or unknown query parameter    |
+
 ### Sessions
 
 | Method | Endpoint                 | Access        |
