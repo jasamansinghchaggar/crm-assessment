@@ -22,15 +22,32 @@ export const PERMISSIONS = [
 
 const ALL_PERMISSIONS = PERMISSIONS.map(({ name }) => name)
 
+export const ROLE_SCOPES = {
+  OWN: "OWN",
+  DEPARTMENT: "DEPARTMENT",
+  ORGANIZATION: "ORGANIZATION",
+}
+
+export const SYSTEM_ROLES = {
+  ADMIN: "ADMIN",
+  SALES_MANAGER: "SALES_MANAGER",
+  SALES_REP: "SALES_REP",
+  VIEWER: "VIEWER",
+}
+
 export const DEFAULT_ROLES = [
   {
+    systemKey: SYSTEM_ROLES.ADMIN,
     name: "ADMIN",
     description: "Full access to every CRM resource",
+    scope: ROLE_SCOPES.ORGANIZATION,
     permissions: ALL_PERMISSIONS,
   },
   {
+    systemKey: SYSTEM_ROLES.SALES_MANAGER,
     name: "SALES_MANAGER",
     description: "Manages the sales pipeline and the sales team",
+    scope: ROLE_SCOPES.DEPARTMENT,
     permissions: [
       "users:read",
       "users:invite",
@@ -43,8 +60,10 @@ export const DEFAULT_ROLES = [
     ],
   },
   {
+    systemKey: SYSTEM_ROLES.SALES_REP,
     name: "SALES_REP",
     description: "Works assigned leads",
+    scope: ROLE_SCOPES.OWN,
     permissions: [
       "leads:create",
       "leads:read",
@@ -53,8 +72,10 @@ export const DEFAULT_ROLES = [
     ],
   },
   {
+    systemKey: SYSTEM_ROLES.VIEWER,
     name: "VIEWER",
     description: "Read-only access to CRM data",
+    scope: ROLE_SCOPES.ORGANIZATION,
     permissions: ["leads:read", "reports:read", "dashboard:read"],
   },
 ]

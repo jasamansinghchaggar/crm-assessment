@@ -137,7 +137,7 @@ async function assertEligibleAssignee(actor, assignedToId, db = prisma) {
       id: assignedToId,
       status: "ACTIVE",
       deletedAt: null,
-      role: { name: "SALES_REP" },
+      role: { systemKey: "SALES_REP" },
     },
     select: {
       id: true,
@@ -211,8 +211,8 @@ export async function getLead(actor, id) {
 
 export async function listAssignees(actor) {
   if (
-    actor.role.name !== "ADMIN" &&
-    (actor.role.name !== "SALES_MANAGER" || !actor.departmentId)
+    actor.role.systemKey !== "ADMIN" &&
+    (actor.role.systemKey !== "SALES_MANAGER" || !actor.departmentId)
   ) {
     return { assignees: [] }
   }
@@ -221,8 +221,8 @@ export async function listAssignees(actor) {
     where: {
       status: "ACTIVE",
       deletedAt: null,
-      role: { name: "SALES_REP" },
-      ...(actor.role.name === "SALES_MANAGER"
+      role: { systemKey: "SALES_REP" },
+      ...(actor.role.systemKey === "SALES_MANAGER"
         ? { departmentId: actor.departmentId }
         : {}),
     },

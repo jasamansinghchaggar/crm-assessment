@@ -1,4 +1,4 @@
-import { PERMISSIONS } from "@/constants/permissions.js"
+import { PERMISSIONS, SYSTEM_ROLES } from "@/constants/permissions.js"
 import { getRolePermissionNames } from "@/services/role.service.js"
 import {
   assertActivePermissions,
@@ -14,7 +14,7 @@ import { AppError } from "@/utils/app-error.js"
 function assertOverrideTarget(actor, user) {
   if (
     actor.id === user.id ||
-    user.role.name === "ADMIN" ||
+    user.role.systemKey === SYSTEM_ROLES.ADMIN ||
     user.status === "PENDING"
   ) {
     throw new AppError("Permissions cannot be customized for this account", {
