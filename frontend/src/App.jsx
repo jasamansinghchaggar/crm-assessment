@@ -27,7 +27,7 @@ function App() {
     clearSession,
     applyUser,
   } = useAuthSession()
-  const dashboard = getRoleDashboard(user?.role?.name)
+  const dashboard = getRoleDashboard(user?.role)
   const home = user ? (dashboard?.path ?? "/dashboard") : "/login"
 
   if (loading) {

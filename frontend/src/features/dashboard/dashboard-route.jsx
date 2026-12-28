@@ -1,5 +1,6 @@
 import {
   IconBuilding,
+  IconKey,
   IconLayoutDashboard,
   IconMailPlus,
   IconShieldLock,
@@ -15,6 +16,7 @@ import { LeadDetail } from "@/features/leads/lead-detail"
 import { LeadsList } from "@/features/leads/leads-list"
 import { ProfilePage, profilePath } from "@/features/profile/profile-page"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
+import { RolesManager } from "@/features/roles/roles-manager"
 import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
 import { TeamDirectory } from "@/features/team/team-directory"
@@ -76,6 +78,19 @@ export default function DashboardRoute({
             group: WORKSPACE,
             description: "Browse CRM team members, departments, and roles.",
             Component: TeamDirectory,
+          },
+        ]
+      : []),
+    ...(dashboard && permissions.includes("roles:read")
+      ? [
+          {
+            path: `${home}/roles`,
+            label: "Roles",
+            icon: IconKey,
+            group: WORKSPACE,
+            description:
+              "Create custom roles and review what each role can access.",
+            Component: RolesManager,
           },
         ]
       : []),

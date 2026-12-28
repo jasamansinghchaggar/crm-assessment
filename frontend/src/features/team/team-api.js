@@ -8,6 +8,40 @@ export function loadAssignableRoles(signal) {
   return authenticatedRequest("invitations/roles", { signal })
 }
 
+export function loadRoleDirectory(signal, page = 1) {
+  return authenticatedRequest(
+    `roles?page=${pageSchema.parse(page)}&limit=100`,
+    { signal }
+  )
+}
+
+export function loadPermissionCatalog(signal) {
+  return authenticatedRequest("roles/permissions", { signal })
+}
+
+export function createRole(values) {
+  return authenticatedRequest("roles", {
+    method: "POST",
+    body: values,
+    csrf: true,
+  })
+}
+
+export function updateRole(id, values) {
+  return authenticatedRequest(`roles/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: values,
+    csrf: true,
+  })
+}
+
+export function deleteRole(id) {
+  return authenticatedRequest(`roles/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrf: true,
+  })
+}
+
 export async function loadUserEditOptions(signal) {
   const [{ roles }, { departments }] = await Promise.all([
     loadAssignableRoles(signal),
