@@ -1,4 +1,5 @@
 import { prisma } from "@/config/prisma.js"
+import { SYSTEM_ROLES } from "@/constants/permissions.js"
 import {
   getAssignableRole,
   getRolePermissionNames,
@@ -58,7 +59,8 @@ export function assertUserManagementScope(actor, target) {
     ...getUserPermissions(target),
   ]
   if (
-    (target.role.name === "ADMIN" && actor.role.name !== "ADMIN") ||
+    (target.role.systemKey === SYSTEM_ROLES.ADMIN &&
+      actor.role.systemKey !== SYSTEM_ROLES.ADMIN) ||
     !targetPermissions.every((name) => actorPermissions.includes(name))
   ) {
     throw new AppError("You cannot manage a user with access beyond your own", {
@@ -100,68 +102,78 @@ export function assertActivePermissions(actor, ...required) {
 }
 
 export async function updateUser(actor, id, input) {
-  return withUserAccessTransaction(async (tx) => {
-    const currentActor = await findUserWithAccess({ id: actor.id }, tx)
-    assertActivePermissions(currentActor, "users:update")
-    const existing = await findManagedUser(id, tx)
+  try {
+    return await withUserAccessTransaction(async (tx) => {
+      const currentActor = await findUserWithAccess({ id: actor.id }, tx)
+      assertActivePermissions(currentActor, "users:update")
+      const existing = await findManagedUser(id, tx)
 
-    if (id === actor.id) {
-      if (
-        input.roleId !== undefined ||
-        (input.status !== undefined && input.status !== "ACTIVE")
-      ) {
-        throw new AppError(
-          "You cannot change your own role or deactivate yourself",
-          {
-            status: 409,
-            code: "SELF_ACCOUNT_CHANGE_NOT_ALLOWED",
-          }
+      if (id === actor.id) {
+        if (
+          input.roleId !== undefined ||
+          (input.status !== undefined && input.status !== "ACTIVE")
+        ) {
+          throw new AppError(
+            "You cannot change your own role or deactivate yourself",
+            {
+              status: 409,
+              code: "SELF_ACCOUNT_CHANGE_NOT_ALLOWED",
+            }
+          )
+        }
+      } else {
+        assertUserManagementScope(currentActor, existing)
+      }
+
+      const changingRole =
+        input.roleId !== undefined && input.roleId !== existing.roleId
+      if (input.roleId !== undefined) {
+        await getAssignableRole(
+          getUserPermissions(currentActor),
+          input.roleId,
+          tx
         )
       }
-    } else {
-      assertUserManagementScope(currentActor, existing)
-    }
+      if (input.departmentId !== undefined && input.departmentId !== null) {
+        const department = await tx.department.findUnique({
+          where: { id: input.departmentId },
+          select: { id: true },
+        })
+        if (!department) {
+          throw new AppError("Department not found", {
+            status: 404,
+            code: "DEPARTMENT_NOT_FOUND",
+          })
+        }
+      }
+      if (changingRole) {
+        await tx.userPermissionOverride.deleteMany({ where: { userId: id } })
+      }
 
-    const changingRole =
-      input.roleId !== undefined && input.roleId !== existing.roleId
-    if (input.roleId !== undefined) {
-      await getAssignableRole(
-        getUserPermissions(currentActor),
-        input.roleId,
-        tx
-      )
-    }
-    if (input.departmentId !== undefined && input.departmentId !== null) {
-      const department = await tx.department.findUnique({
-        where: { id: input.departmentId },
-        select: { id: true },
+      const user = await tx.user.update({
+        where: { id },
+        data: input,
+        select: userSummarySelect,
       })
-      if (!department) {
-        throw new AppError("Department not found", {
-          status: 404,
-          code: "DEPARTMENT_NOT_FOUND",
+
+      if (input.status && input.status !== "ACTIVE") {
+        await tx.session.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
         })
       }
-    }
-    if (changingRole) {
-      await tx.userPermissionOverride.deleteMany({ where: { userId: id } })
-    }
 
-    const user = await tx.user.update({
-      where: { id },
-      data: input,
-      select: userSummarySelect,
+      return user
     })
-
-    if (input.status && input.status !== "ACTIVE") {
-      await tx.session.updateMany({
-        where: { userId: id, revokedAt: null },
-        data: { revokedAt: new Date() },
+  } catch (error) {
+    if (error?.code === "P2003") {
+      throw new AppError("Role not found", {
+        status: 404,
+        code: "ROLE_NOT_FOUND",
       })
     }
-
-    return user
-  })
+    throw error
+  }
 }
 
 export function isActiveUser(user) {
@@ -191,6 +203,8 @@ export function sanitizeUser(user) {
     role: {
       id: user.role.id,
       name: user.role.name,
+      systemKey: user.role.systemKey ?? null,
+      scope: user.role.scope,
     },
     permissions: getUserPermissions(user),
   }

@@ -4,7 +4,7 @@ import {
   IconSortAscending,
   IconSortDescending,
 } from "@tabler/icons-react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +18,7 @@ import {
   CardHeader,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -69,9 +70,9 @@ function useDebounced(value, delay = 400) {
 function FilterSelect({ id, label, value, onChange, items }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <Label htmlFor={id} className="text-sm font-medium">
         {label}
-      </label>
+      </Label>
       <Select items={items} value={value} onValueChange={onChange}>
         <SelectTrigger id={id} className="w-44">
           <SelectValue />
@@ -91,6 +92,7 @@ function FilterSelect({ id, label, value, onChange, items }) {
 }
 
 export function LeadsList({ home, permissions, onSessionEnded }) {
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -111,9 +113,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
 
   const loadFilterAssignees = useCallback(
     (signal) =>
-      canAssign
-        ? loadAssignees(signal)
-        : Promise.resolve({ assignees: [] }),
+      canAssign ? loadAssignees(signal) : Promise.resolve({ assignees: [] }),
     [canAssign]
   )
   const assigneeInput = useMemo(() => ({}), [])
@@ -137,7 +137,11 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
     }),
     [page, q, stage, source, assignee, sort, order]
   )
-  const result = useLeadData(loadLeads, { input, version: retry, onSessionEnded })
+  const result = useLeadData(loadLeads, {
+    input,
+    version: retry,
+    onSessionEnded,
+  })
   const leads = result?.data?.leads
   const hasMore = result?.data?.hasMore
 
@@ -160,10 +164,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
     refresh()
   }
 
-  const stageFilterItems = [
-    { label: "All stages", value: ALL },
-    ...stageItems,
-  ]
+  const stageFilterItems = [{ label: "All stages", value: ALL }, ...stageItems]
   const sourceFilterItems = [
     { label: "All sources", value: ALL },
     ...sourceItems,
@@ -199,9 +200,9 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex min-w-56 flex-1 flex-col gap-1">
-            <label htmlFor="lead-search" className="text-sm font-medium">
+            <Label htmlFor="lead-search" className="text-sm font-medium">
               Search
-            </label>
+            </Label>
             <Input
               id="lead-search"
               type="search"
@@ -296,11 +297,25 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
                 <TableBody>
                   {leads.map((lead) => {
                     const stageStyle = stageBadge(lead.stage)
+                    const leadPath = `${home}/leads/${lead.id}`
                     return (
-                      <TableRow key={lead.id}>
+                      <TableRow
+                        key={lead.id}
+                        className="cursor-pointer"
+                        onClick={(event) => {
+                          if (
+                            event.target.closest(
+                              "a, button, input, select, textarea, label"
+                            )
+                          ) {
+                            return
+                          }
+                          navigate(leadPath)
+                        }}
+                      >
                         <TableCell>
                           <Link
-                            to={`${home}/leads/${lead.id}`}
+                            to={leadPath}
                             className="font-medium underline-offset-4 hover:underline"
                           >
                             {lead.contactName}

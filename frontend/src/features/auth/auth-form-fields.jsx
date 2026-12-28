@@ -50,20 +50,22 @@ export function AuthField({
       {isPassword ? (
         <div className="relative">
           {input}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label={visible ? "Hide password" : "Show password"}
             aria-pressed={visible}
             disabled={disabled}
             onClick={() => setVisible((value) => !value)}
-            className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-md outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+            className="absolute inset-y-0 right-0 h-full w-10 rounded-l-none rounded-r-lg"
           >
             {visible ? (
-              <IconEyeOff className="size-4" aria-hidden="true" />
+              <IconEyeOff aria-hidden="true" />
             ) : (
-              <IconEye className="size-4" aria-hidden="true" />
+              <IconEye aria-hidden="true" />
             )}
-          </button>
+          </Button>
         </div>
       ) : (
         input

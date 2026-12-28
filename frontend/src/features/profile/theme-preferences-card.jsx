@@ -2,6 +2,7 @@ import { IconCheck } from "@tabler/icons-react"
 import { cn } from "cn"
 
 import { THEMES, useTheme } from "@/components/theme-provider"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -15,14 +16,14 @@ function ThemePreview({ option, selected, onSelect }) {
   const isDark = DARK_THEMES.has(option.value)
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       aria-pressed={selected}
       aria-label={`${option.label} theme`}
       onClick={() => onSelect(option.value)}
       className={cn(
-        "text-left outline-hidden",
-        "focus-visible:ring-3 focus-visible:ring-ring/50 rounded-xl"
+        "h-auto w-full flex-col items-stretch justify-start gap-0 rounded-xl p-0 text-left whitespace-normal"
       )}
     >
       <div
@@ -30,7 +31,9 @@ function ThemePreview({ option, selected, onSelect }) {
           option.value,
           isDark && "dark",
           "overflow-hidden rounded-xl border-2 bg-background text-foreground transition-colors",
-          selected ? "border-primary" : "border-border hover:border-muted-foreground/40"
+          selected
+            ? "border-primary"
+            : "border-border hover:border-muted-foreground/40"
         )}
         style={{ colorScheme: isDark ? "dark" : "light" }}
       >
@@ -56,13 +59,13 @@ function ThemePreview({ option, selected, onSelect }) {
       <div className="mt-2 flex items-center justify-between gap-2 px-1">
         <span className="text-sm font-medium">{option.label}</span>
         {selected && (
-          <span className="text-primary flex items-center gap-1 text-xs font-medium">
+          <span className="flex items-center gap-1 text-xs font-medium text-primary">
             <IconCheck aria-hidden="true" className="size-3.5" />
             Selected
           </span>
         )}
       </div>
-    </button>
+    </Button>
   )
 }
 
@@ -81,7 +84,7 @@ export function ThemePreferencesCard({ className }) {
       <CardContent className="flex flex-col gap-4">
         <div>
           <p className="text-sm font-medium">Theme</p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Select a color theme for the workspace.
           </p>
         </div>

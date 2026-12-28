@@ -76,18 +76,35 @@ model User {
   leadAssignmentsTo   LeadAssignmentHistory[]  @relation("AssignmentTo")
   leadAssignmentsMade LeadAssignmentHistory[]  @relation("AssignmentActor")
   leadStageChanges    LeadStageHistory[]       @relation("StageChangedBy")
+  followups           FollowUp[]
 
   @@index([roleId])
   @@index([departmentId])
   @@index([status])
 }
 
+enum SystemRole {
+  ADMIN
+  SALES_MANAGER
+  SALES_REP
+  VIEWER
+}
+
+enum RoleScope {
+  OWN
+  DEPARTMENT
+  ORGANIZATION
+}
+
 model Role {
-  id          String   @id @default(cuid())
-  name        String   @unique
+  id          String      @id @default(cuid())
+  name        String      @unique
+  nameKey     String      @unique
+  systemKey   SystemRole? @unique
+  scope       RoleScope   @default(OWN)
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
   users           User[]
   rolePermissions RolePermission[]
@@ -209,12 +226,32 @@ model Lead {
 
   assignmentHistory LeadAssignmentHistory[]
   stageHistory      LeadStageHistory[]
+  followups         FollowUp[]
 
   @@index([stage])
   @@index([assignedToId])
+  @@index([stage, closedAt])
+  @@index([assignedToId, stage, closedAt])
   @@index([createdAt])
   @@index([email])
   @@index([company])
+}
+
+model FollowUp {
+  id                String    @id @default(cuid())
+  title             String
+  dueAt             DateTime
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  leadId            String
+  lead              Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  responsibleUserId String
+  responsibleUser   User      @relation(fields: [responsibleUserId], references: [id], onDelete: Restrict)
+
+  @@index([completedAt, dueAt])
+  @@index([leadId, dueAt])
+  @@index([responsibleUserId, completedAt, dueAt])
 }
 
 model LeadAssignmentHistory {

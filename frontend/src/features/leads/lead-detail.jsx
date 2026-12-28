@@ -13,6 +13,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { AuthFormError } from "@/features/auth/auth-form-fields"
+import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadFormSheet } from "@/features/leads/lead-form"
 import {
   assignLead,
@@ -108,9 +110,9 @@ function StageCard({ lead, onRefresh, onSessionEnded }) {
           className="flex flex-wrap items-end gap-3"
         >
           <div className="flex flex-col gap-1">
-            <label htmlFor="lead-stage" className="text-sm font-medium">
+            <Label htmlFor="lead-stage" className="text-sm font-medium">
               Stage
-            </label>
+            </Label>
             <Select
               items={stageItems}
               value={selectedStage}
@@ -221,9 +223,9 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
             className="flex flex-wrap items-end gap-3"
           >
             <div className="flex flex-col gap-1">
-              <label htmlFor="lead-assignee" className="text-sm font-medium">
+              <Label htmlFor="lead-assignee" className="text-sm font-medium">
                 Assignee
-              </label>
+              </Label>
               <Select
                 items={assigneeItems}
                 value={selectedAssignee}
@@ -269,7 +271,7 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
   )
 }
 
-export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
+export function LeadDetail({ leadId, home, permissions, currentUserId, onSessionEnded }) {
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(false)
 
@@ -397,6 +399,17 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
               key={`${lead.id}:${lead.assignedTo?.id ?? NONE}`}
               lead={lead}
               onRefresh={refresh}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
+
+          {permissions.includes("followups:read") && (
+            <FollowUpsPanel
+              key={lead.id}
+              lead={lead}
+              home={home}
+              permissions={permissions}
+              currentUserId={currentUserId}
               onSessionEnded={onSessionEnded}
             />
           )}

@@ -8,13 +8,43 @@ export function loadAssignableRoles(signal) {
   return authenticatedRequest("invitations/roles", { signal })
 }
 
-export function loadRoles(signal) {
-  return authenticatedRequest("roles", { signal })
+export function loadRoleDirectory(signal, page = 1) {
+  return authenticatedRequest(
+    `roles?page=${pageSchema.parse(page)}&limit=100`,
+    { signal }
+  )
+}
+
+export function loadPermissionCatalog(signal) {
+  return authenticatedRequest("roles/permissions", { signal })
+}
+
+export function createRole(values) {
+  return authenticatedRequest("roles", {
+    method: "POST",
+    body: values,
+    csrf: true,
+  })
+}
+
+export function updateRole(id, values) {
+  return authenticatedRequest(`roles/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: values,
+    csrf: true,
+  })
+}
+
+export function deleteRole(id) {
+  return authenticatedRequest(`roles/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrf: true,
+  })
 }
 
 export async function loadUserEditOptions(signal) {
   const [{ roles }, { departments }] = await Promise.all([
-    loadRoles(signal),
+    loadAssignableRoles(signal),
     loadDepartments(signal, 1),
   ])
   return { roles, departments }
@@ -63,6 +93,13 @@ export function sendInvitation(values) {
 
 export function resendInvitation(id) {
   return authenticatedRequest(`invitations/${encodeURIComponent(id)}/resend`, {
+    method: "POST",
+    csrf: true,
+  })
+}
+
+export function revokeInvitation(id) {
+  return authenticatedRequest(`invitations/${encodeURIComponent(id)}/revoke`, {
     method: "POST",
     csrf: true,
   })

@@ -1,5 +1,7 @@
 import {
   IconBuilding,
+  IconCalendarDue,
+  IconKey,
   IconLayoutDashboard,
   IconMailPlus,
   IconShieldLock,
@@ -11,10 +13,12 @@ import { matchPath, Navigate, useLocation } from "react-router"
 
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
+import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadDetail } from "@/features/leads/lead-detail"
 import { LeadsList } from "@/features/leads/leads-list"
 import { ProfilePage, profilePath } from "@/features/profile/profile-page"
 import SecurityPage, { securityPath } from "@/features/security/security-page"
+import { RolesManager } from "@/features/roles/roles-manager"
 import { DepartmentManager } from "@/features/team/department-manager"
 import { InvitationsPanel } from "@/features/team/invitations-panel"
 import { TeamDirectory } from "@/features/team/team-directory"
@@ -54,6 +58,18 @@ export default function DashboardRoute({
           },
         ]
       : []),
+    ...(dashboard && permissions.includes("leads:read") && permissions.includes("followups:read")
+      ? [
+          {
+            path: `${home}/followups`,
+            label: "Follow-ups",
+            icon: IconCalendarDue,
+            group: WORKSPACE,
+            description: "Manage scheduled follow-ups and overdue reminders.",
+            Component: FollowUpsPanel,
+          },
+        ]
+      : []),
     ...(dashboard && permissions.includes("users:invite")
       ? [
           {
@@ -76,6 +92,19 @@ export default function DashboardRoute({
             group: WORKSPACE,
             description: "Browse CRM team members, departments, and roles.",
             Component: TeamDirectory,
+          },
+        ]
+      : []),
+    ...(dashboard && permissions.includes("roles:read")
+      ? [
+          {
+            path: `${home}/roles`,
+            label: "Roles",
+            icon: IconKey,
+            group: WORKSPACE,
+            description:
+              "Create custom roles and review what each role can access.",
+            Component: RolesManager,
           },
         ]
       : []),
@@ -127,6 +156,7 @@ export default function DashboardRoute({
           leadId={detailMatch.params.leadId}
           home={home}
           permissions={permissions}
+          currentUserId={user.id}
           onSessionEnded={onSessionEnded}
         />
       </DashboardLayout>
