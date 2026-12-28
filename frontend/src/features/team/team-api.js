@@ -98,6 +98,13 @@ export function resendInvitation(id) {
   })
 }
 
+export function revokeInvitation(id) {
+  return authenticatedRequest(`invitations/${encodeURIComponent(id)}/revoke`, {
+    method: "POST",
+    csrf: true,
+  })
+}
+
 export function createDepartment(values) {
   return authenticatedRequest("departments", {
     method: "POST",

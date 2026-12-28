@@ -61,6 +61,9 @@ export async function listInvitations(actorPermissions, { page, limit }) {
       canResend:
         row.user.status === "PENDING" &&
         (status === "PENDING" || status === "EXPIRED"),
+      canRevoke:
+        row.user.status === "PENDING" &&
+        (status === "PENDING" || status === "EXPIRED"),
     }
   })
   return { invitations, hasMore: rows.length > limit }
@@ -143,6 +146,60 @@ export async function createInvitation({ email, roleId, invitedBy }) {
   await deliverInvitation(invitation, token)
 
   return invitation
+}
+
+export async function revokeInvitation({ id, actorPermissions }) {
+  const pending = await prisma.invitation.findUnique({
+    where: { id },
+    include: { user: true },
+  })
+
+  if (!pending) {
+    throw new AppError("Invitation not found", {
+      status: 404,
+      code: "INVITATION_NOT_FOUND",
+    })
+  }
+
+  if (pending.acceptedAt || pending.user.status !== "PENDING") {
+    throw new AppError("This invitation has already been accepted", {
+      status: 409,
+      code: "INVITATION_ALREADY_ACCEPTED",
+    })
+  }
+
+  if (pending.user.deletedAt) {
+    throw new AppError("This invitation can no longer be used", {
+      status: 409,
+      code: "INVITATION_UNAVAILABLE",
+    })
+  }
+
+  await getAssignableRole(actorPermissions, pending.roleId)
+
+  if (pending.revokedAt) return pending
+
+  const revokedAt = new Date()
+  const { count } = await prisma.invitation.updateMany({
+    where: { id, acceptedAt: null, revokedAt: null },
+    data: { revokedAt },
+  })
+
+  if (count === 1) return { ...pending, revokedAt }
+
+  const current = await prisma.invitation.findUnique({
+    where: { id },
+    include: { user: true },
+  })
+
+  if (current?.acceptedAt || current?.user.status !== "PENDING") {
+    throw new AppError("This invitation has already been accepted", {
+      status: 409,
+      code: "INVITATION_ALREADY_ACCEPTED",
+    })
+  }
+
+  return current ?? pending
 }
 
 export async function verifyInvitation(token) {

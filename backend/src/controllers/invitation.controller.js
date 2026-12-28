@@ -2,6 +2,7 @@ import {
   createInvitation,
   listInvitations,
   resendInvitation,
+  revokeInvitation,
   verifyInvitation,
 } from "@/services/invitation.service.js"
 import { listAssignableRoles } from "@/services/role.service.js"
@@ -59,6 +60,18 @@ export async function resendInvitationHandler(req, res) {
 
   sendSuccess(res, {
     message: "Invitation resent",
+    data: { invitation: presentInvitation(invitation) },
+  })
+}
+
+export async function revokeInvitationHandler(req, res) {
+  const invitation = await revokeInvitation({
+    id: req.params.id,
+    actorPermissions: req.auth.user.permissions,
+  })
+
+  sendSuccess(res, {
+    message: "Invitation revoked",
     data: { invitation: presentInvitation(invitation) },
   })
 }

@@ -134,10 +134,19 @@ with the address the account was created with.
 | POST   | `/api/invitations`            | `users:invite` | `email`, `roleId` |
 | POST   | `/api/invitations/verify`     | Public         | `token`           |
 | POST   | `/api/invitations/:id/resend` | `users:invite` | none              |
+| POST   | `/api/invitations/:id/revoke` | `users:invite` | none              |
 
 Invitations expire after 24 hours. Verification does not consume the token, so
 a user can inspect the invitation before submitting the registration form. A
 resend revokes any previous outstanding invitation for the same user.
+
+`POST /api/invitations/:id/revoke` requires `users:invite` and a CSRF header.
+It marks the invitation `revokedAt` without deleting the row, so the history
+keeps showing it as `REVOKED` while its link stops verifying or registering
+immediately. Revoking is idempotent for an already-revoked invitation. It
+returns `404 INVITATION_NOT_FOUND` for an unknown id, `409
+INVITATION_ALREADY_ACCEPTED` once the invitation has been accepted, and `403
+ROLE_NOT_ALLOWED` when the caller can no longer assign the invitation's role.
 
 Inviting a role requires every permission that role grants; otherwise the API
 returns `403 ROLE_NOT_ALLOWED`.
@@ -147,7 +156,7 @@ roles the caller can assign. `GET /api/invitations` returns
 `data: { invitations, hasMore }`, newest first, restricted to invitations for
 assignable roles. Each item includes `id`, `email`, `role: { id, name }`,
 `createdAt`, `expiresAt`, `status` (`PENDING`, `EXPIRED`, `ACCEPTED` or
-`REVOKED`), and `canResend`. Tokens and hashes are never returned.
+`REVOKED`), `canResend`, and `canRevoke`. Tokens and hashes are never returned.
 
 ### Team directory
 
@@ -286,15 +295,23 @@ only the sections the caller may access: `leads` (`{ total, byStatus }`) for
 `leads:read`, `team` for `users:read`, `invitations` for `users:invite`,
 `departments` for `departments:read`, and `conversion` for `leads:read`.
 
-The endpoint accepts an optional `period=YYYY-MM` query parameter selecting the
-reporting month in **Asia/Kolkata (IST)**. It defaults to the current IST month.
-Malformed periods and unknown query parameters return `422 VALIDATION_ERROR`.
+The endpoint accepts an optional reporting window in **Asia/Kolkata (IST)**:
+
+- `period=YYYY-MM` for a single month, or
+- `from=YYYY-MM&to=YYYY-MM` for an inclusive month range (same-month range is allowed).
+
+When omitted, it defaults to the current IST month. Use either `period` or
+`from`/`to`, not both. `from` must be the same as or before `to`. Malformed
+months, incomplete ranges and unknown query parameters return `422
+VALIDATION_ERROR`.
 
 When the caller has `leads:read`, `summary.conversion` contains:
 
 ```json
 {
   "period": "2026-12",
+  "from": "2026-12",
+  "to": "2026-12",
   "label": "December 2026 IST",
   "start": "2026-11-30T18:30:00.000Z",
   "end": "2026-12-31T18:30:00.000Z",
@@ -305,12 +322,13 @@ When the caller has `leads:read`, `summary.conversion` contains:
 }
 ```
 
-`start` is inclusive and `end` is exclusive; both are the UTC instants of the
-IST month boundaries. The counts include leads currently in `WON` or `LOST`
-whose `closedAt` falls inside that range, restricted by the caller's lead
-visibility scope. Open and reopened leads and closed-stage leads without a
-`closedAt` are excluded. `closed` is `won + lost`, and `rate` is
-`won / (won + lost)`, or `null` when `closed` is `0`.
+`period` is present only for a single-month result (`from === to`). `start` is
+inclusive and `end` is exclusive; they are the UTC instants covering the whole
+selected IST range. The counts include leads currently in `WON` or `LOST` whose
+`closedAt` falls inside that range, restricted by the caller's lead visibility
+scope. Open and reopened leads and closed-stage leads without a `closedAt` are
+excluded. `closed` is `won + lost`, and `rate` is `won / (won + lost)`, or
+`null` when `closed` is `0`.
 
 The migration `20261228010000_conversion_metrics` backfills missing `closedAt`
 values for closed-stage leads from their latest stage-history entry only when
@@ -324,7 +342,7 @@ Dashboard errors:
 | ------ | ----------------- | ---------------------------------------------- |
 | 401    | `UNAUTHENTICATED` | Missing or invalid session                     |
 | 403    | `FORBIDDEN`       | Caller lacks `dashboard:read`                  |
-| 422    | `VALIDATION_ERROR`| Invalid `period` or unknown query parameter    |
+| 422    | `VALIDATION_ERROR`| Invalid month/range or unknown query parameter |
 
 ### Sessions
 

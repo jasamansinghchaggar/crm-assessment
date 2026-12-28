@@ -4,6 +4,7 @@ import {
   listInvitationRolesHandler,
   listInvitationsHandler,
   resendInvitationHandler,
+  revokeInvitationHandler,
   verifyInvitationHandler,
 } from "@/controllers/invitation.controller.js"
 import { authenticate } from "@/middleware/authenticate.js"
@@ -55,6 +56,15 @@ router.post(
   authorize("users:invite"),
   validate({ params: invitationIdSchema }),
   resendInvitationHandler
+)
+
+router.post(
+  "/:id/revoke",
+  authenticate,
+  csrfProtection,
+  authorize("users:invite"),
+  validate({ params: invitationIdSchema }),
+  revokeInvitationHandler
 )
 
 export default router

@@ -1,8 +1,18 @@
-import { IconBuilding, IconCircleCheck, IconMail, IconSitemap } from "@tabler/icons-react"
-import { useEffect, useState } from "react"
+import {
+  IconBuilding,
+  IconCalculator,
+  IconChartBar,
+  IconCircleCheck,
+  IconCircleX,
+  IconMail,
+  IconSitemap,
+  IconTrophy,
+} from "@tabler/icons-react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
   CardAction,
@@ -11,8 +21,16 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { loadDashboardSummary } from "@/features/dashboard/dashboard-api"
+import { MonthPicker } from "@/features/dashboard/month-picker"
 
 const STATUS_LABELS = {
   NEW: "New",
@@ -27,29 +45,52 @@ const STATUS_LABELS = {
 function Metric({ label, value }) {
   return (
     <div>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">
+        {value}
+      </p>
+      <p className="text-xs text-muted-foreground">{label}</p>
     </div>
   )
 }
 
-function SummaryCard({ link, title, description, action, metric, children }) {
-  const Icon = link?.icon
+function SummaryCard({
+  link,
+  icon: CardIcon,
+  title,
+  description,
+  action,
+  metric,
+  cardAction,
+  children,
+}) {
+  const Icon = CardIcon ?? link?.icon
 
   return (
     <Card className="justify-between">
       <CardHeader>
         <h2 className="flex items-center gap-2 text-lg font-medium">
-          {Icon && <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />}
+          {Icon && (
+            <Icon
+              aria-hidden="true"
+              className="size-5 shrink-0 text-muted-foreground"
+            />
+          )}
           {title}
         </h2>
         <CardDescription>{description}</CardDescription>
-        {link && (
-          <CardAction>
-            <Link to={link.path} className={buttonVariants({ variant: "outline" })}>
-              {action}
-            </Link>
-          </CardAction>
+        {cardAction ? (
+          <CardAction>{cardAction}</CardAction>
+        ) : (
+          link && (
+            <CardAction>
+              <Link
+                to={link.path}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {action}
+              </Link>
+            </CardAction>
+          )
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8">
@@ -76,7 +117,10 @@ function SummaryDetail({ icon: Icon, title, children }) {
 
 function CountBar({ value, total }) {
   return (
-    <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+    <div
+      aria-hidden="true"
+      className="h-2 overflow-hidden rounded-full bg-muted"
+    >
       <div
         className="h-full rounded-full bg-chart-3"
         style={{ width: total > 0 ? `${(value / total) * 100}%` : "0%" }}
@@ -85,20 +129,150 @@ function CountBar({ value, total }) {
   )
 }
 
+function ConversionCard({
+  conversion,
+  from,
+  to,
+  refreshing,
+  onFromChange,
+  onToChange,
+}) {
+  const { won, lost, closed, rate } = conversion
+  const hasClosedLeads = closed > 0
+  const isSingleMonth = from === to
+
+  return (
+    <SummaryCard
+      icon={IconChartBar}
+      title="Conversion"
+      description="Closed-lead conversion for the reporting period you choose."
+      cardAction={
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Field orientation="vertical" className="w-48">
+              <FieldLabel htmlFor="conversion-from" className="text-xs">
+                From (IST)
+              </FieldLabel>
+              <MonthPicker
+                id="conversion-from"
+                value={from}
+                onChange={onFromChange}
+              />
+            </Field>
+            <Field orientation="vertical" className="w-48">
+              <FieldLabel htmlFor="conversion-to" className="text-xs">
+                To (IST)
+              </FieldLabel>
+              <MonthPicker
+                id="conversion-to"
+                value={to}
+                onChange={onToChange}
+              />
+            </Field>
+          </div>
+          {refreshing && (
+            <span
+              role="status"
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            >
+              <Spinner className="size-3.5" aria-hidden="true" />
+              Updating…
+            </span>
+          )}
+        </div>
+      }
+      metric={
+        <Metric
+          label="Conversion rate"
+          value={rate === null ? "—" : `${Math.round(rate * 100)}%`}
+        />
+      }
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="w-fit">
+            {conversion.label}
+          </Badge>
+          {isSingleMonth && (
+            <span className="text-xs text-muted-foreground">Single month</span>
+          )}
+        </div>
+        {hasClosedLeads ? (
+          <ul
+            aria-label="Conversion counts"
+            className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3"
+          >
+            <SummaryDetail icon={IconTrophy} title={`${won} won`}>
+              Leads closed as won in this period.
+            </SummaryDetail>
+            <SummaryDetail icon={IconCircleX} title={`${lost} lost`}>
+              Leads closed as lost in this period.
+            </SummaryDetail>
+            <SummaryDetail icon={IconCalculator} title="Won ÷ closed">
+              {won} won ÷ {closed} closed leads in scope.
+            </SummaryDetail>
+          </ul>
+        ) : (
+          <Empty className="min-h-24 flex-1 border-0 p-0 sm:text-left">
+            <EmptyHeader className="max-w-none items-start text-left">
+              <EmptyTitle>No leads closed in this period</EmptyTitle>
+              <EmptyDescription>
+                Conversion shows — until a visible lead reaches Won or Lost with
+                a closing date in {conversion.label}.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
+    </SummaryCard>
+  )
+}
+
 export function DashboardOverview({ links, onSessionEnded }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const hasLoadedRef = useRef(false)
+
+  const selectedFrom =
+    from || summary?.conversion?.from || summary?.conversion?.period || ""
+  const selectedTo =
+    to || summary?.conversion?.to || summary?.conversion?.period || ""
+
+  function handleFromChange(value) {
+    const nextTo = selectedTo
+    setFrom(value)
+    setTo(nextTo)
+    if (nextTo && value > nextTo) setTo(value)
+  }
+
+  function handleToChange(value) {
+    const nextFrom = selectedFrom
+    setTo(value)
+    setFrom(nextFrom)
+    if (nextFrom && value < nextFrom) setFrom(value)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
+    const isInitialLoad = !hasLoadedRef.current
 
     async function load() {
-      setLoading(true)
+      if (isInitialLoad) setLoading(true)
+      else setRefreshing(true)
       setError(null)
       try {
-        const data = await loadDashboardSummary(controller.signal)
-        if (!controller.signal.aborted) setSummary(data.summary ?? {})
+        const data = await loadDashboardSummary(
+          controller.signal,
+          from && to ? { from, to } : {}
+        )
+        if (!controller.signal.aborted) {
+          hasLoadedRef.current = true
+          setSummary(data.summary ?? {})
+        }
       } catch (err) {
         if (controller.signal.aborted) return
         if (err.status === 401) {
@@ -107,17 +281,23 @@ export function DashboardOverview({ links, onSessionEnded }) {
         }
         setError(err.message || "Could not load dashboard summary.")
       } finally {
-        if (!controller.signal.aborted) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     }
 
     load()
     return () => controller.abort()
-  }, [onSessionEnded])
+  }, [onSessionEnded, from, to])
 
   if (loading) {
     return (
-      <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+      <div
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+        role="status"
+      >
         <Spinner className="size-4" aria-hidden="true" />
         Loading summary…
       </div>
@@ -137,7 +317,10 @@ export function DashboardOverview({ links, onSessionEnded }) {
         action="View leads"
         metric={<Metric label="Total leads" value={summary.leads.total} />}
       >
-        <ul aria-label="Leads by stage" className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4">
+        <ul
+          aria-label="Leads by stage"
+          className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4"
+        >
           {Object.entries(STATUS_LABELS).map(([status, label]) => {
             const count = summary.leads.byStatus?.[status] ?? 0
             return (
@@ -155,6 +338,20 @@ export function DashboardOverview({ links, onSessionEnded }) {
     )
   }
 
+  if (summary?.conversion) {
+    cards.push(
+      <ConversionCard
+        key="conversion"
+        conversion={summary.conversion}
+        from={selectedFrom}
+        to={selectedTo}
+        refreshing={refreshing}
+        onFromChange={handleFromChange}
+        onToChange={handleToChange}
+      />
+    )
+  }
+
   if (summary?.team) {
     const teamLink = links.find(({ path }) => path.endsWith("/team"))
     cards.push(
@@ -168,7 +365,8 @@ export function DashboardOverview({ links, onSessionEnded }) {
       >
         <div className="flex flex-1 flex-col gap-2">
           <p className="text-sm tabular-nums">
-            <strong>{summary.team.active}</strong> of {summary.team.total} members active
+            <strong>{summary.team.active}</strong> of {summary.team.total}{" "}
+            members active
           </p>
           <CountBar value={summary.team.active} total={summary.team.total} />
         </div>
@@ -177,7 +375,9 @@ export function DashboardOverview({ links, onSessionEnded }) {
   }
 
   if (summary?.invitations) {
-    const invitationsLink = links.find(({ path }) => path.endsWith("/invitations"))
+    const invitationsLink = links.find(({ path }) =>
+      path.endsWith("/invitations")
+    )
     const { pending } = summary.invitations
     cards.push(
       <SummaryCard
@@ -201,7 +401,9 @@ export function DashboardOverview({ links, onSessionEnded }) {
   }
 
   if (summary?.departments) {
-    const departmentsLink = links.find(({ path }) => path.endsWith("/departments"))
+    const departmentsLink = links.find(({ path }) =>
+      path.endsWith("/departments")
+    )
     const { total } = summary.departments
     cards.push(
       <SummaryCard
@@ -235,7 +437,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
         <div className="grid gap-4">{cards}</div>
       ) : (
         !error && (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             No summary cards are available for your account.
           </p>
         )

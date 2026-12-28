@@ -21,32 +21,48 @@ function utcMonthStart(year, monthIndex) {
   return date
 }
 
-export function resolveIstMonthPeriod(period, now = new Date()) {
-  let year
-  let monthIndex
+function parseMonth(period) {
+  const [rawYear, rawMonth] = period.split("-")
+  return { year: Number(rawYear), monthIndex: Number(rawMonth) - 1 }
+}
 
-  if (period) {
-    const [rawYear, rawMonth] = period.split("-")
-    year = Number(rawYear)
-    monthIndex = Number(rawMonth) - 1
-  } else {
-    const istNow = new Date(now.getTime() + IST_OFFSET_MS)
-    year = istNow.getUTCFullYear()
-    monthIndex = istNow.getUTCMonth()
-  }
+function formatPeriod(year, monthIndex) {
+  return `${String(year).padStart(4, "0")}-${String(monthIndex + 1).padStart(2, "0")}`
+}
+
+function monthLabel(year, monthIndex) {
+  return `${MONTH_NAMES[monthIndex]} ${year}`
+}
+
+export function resolveIstMonthPeriod(query = {}, now = new Date()) {
+  const istNow = new Date(now.getTime() + IST_OFFSET_MS)
+  const current = formatPeriod(istNow.getUTCFullYear(), istNow.getUTCMonth())
+
+  const from = query.from ?? query.period ?? current
+  const to = query.to ?? query.period ?? from
+
+  const startMonth = parseMonth(from)
+  const endMonth = parseMonth(to)
 
   const start = new Date(
-    utcMonthStart(year, monthIndex).getTime() - IST_OFFSET_MS
+    utcMonthStart(startMonth.year, startMonth.monthIndex).getTime() -
+      IST_OFFSET_MS
   )
   const end = new Date(
-    utcMonthStart(year, monthIndex + 1).getTime() - IST_OFFSET_MS
+    utcMonthStart(endMonth.year, endMonth.monthIndex + 1).getTime() -
+      IST_OFFSET_MS
   )
-  const paddedYear = String(year).padStart(4, "0")
-  const paddedMonth = String(monthIndex + 1).padStart(2, "0")
+
+  const label =
+    from === to
+      ? `${monthLabel(startMonth.year, startMonth.monthIndex)} IST`
+      : `${monthLabel(startMonth.year, startMonth.monthIndex)} – ${monthLabel(endMonth.year, endMonth.monthIndex)} IST`
 
   return {
-    period: `${paddedYear}-${paddedMonth}`,
-    label: `${MONTH_NAMES[monthIndex]} ${paddedYear} IST`,
+    period: from === to ? from : undefined,
+    from,
+    to,
+    label,
     start,
     end,
   }

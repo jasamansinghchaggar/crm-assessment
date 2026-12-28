@@ -2,7 +2,15 @@ import { useCallback, useId, useState } from "react"
 import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Sheet,
   SheetContent,
@@ -99,14 +107,14 @@ function PermissionsForm({
       <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">
         <AuthFormError error={error} />
         {Object.entries(groups).map(([module, items]) => (
-          <fieldset
+          <FieldSet
             key={module}
-            className="flex flex-col gap-3 rounded-lg border p-3"
+            className="gap-3 rounded-lg border p-3"
             disabled={pending}
           >
-            <legend className="px-1 text-sm font-medium capitalize">
+            <FieldLegend variant="label" className="px-1 capitalize">
               {module}
-            </legend>
+            </FieldLegend>
             {items.map(({ name, description }) => {
               const inherited = data.inheritedPermissions.includes(name)
               const allowed = overrides[name]
@@ -119,12 +127,9 @@ function PermissionsForm({
                   <FieldLabel htmlFor={`${id}-${name}`}>
                     {description}
                   </FieldLabel>
-                  <select
-                    id={`${id}-${name}`}
-                    className="min-h-8 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+                  <Select
                     value={allowed === undefined ? "inherit" : String(allowed)}
-                    onChange={(event) => {
-                      const value = event.target.value
+                    onValueChange={(value) => {
                       setOverrides((current) => ({
                         ...current,
                         [name]:
@@ -132,21 +137,28 @@ function PermissionsForm({
                       }))
                     }}
                   >
-                    <option value="inherit">
-                      Inherit ({inherited ? "allowed" : "denied"})
-                    </option>
-                    <option
-                      value="true"
-                      disabled={!actorPermissions.includes(name)}
-                    >
-                      Allow
-                    </option>
-                    <option value="false">Deny</option>
-                  </select>
+                    <SelectTrigger id={`${id}-${name}`} className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        <SelectItem value="inherit">
+                          Inherit ({inherited ? "allowed" : "denied"})
+                        </SelectItem>
+                        <SelectItem
+                          value="true"
+                          disabled={!actorPermissions.includes(name)}
+                        >
+                          Allow
+                        </SelectItem>
+                        <SelectItem value="false">Deny</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </Field>
               )
             })}
-          </fieldset>
+          </FieldSet>
         ))}
       </div>
       <SheetFooter>

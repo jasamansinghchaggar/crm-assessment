@@ -172,6 +172,8 @@ describe("dashboard conversion metrics", () => {
     assert.equal(res.status, 200)
     assert.deepEqual(res.body.data.summary.conversion, {
       period: "2026-12",
+      from: "2026-12",
+      to: "2026-12",
       label: "December 2026 IST",
       start: "2026-11-30T18:30:00.000Z",
       end: "2026-12-31T18:30:00.000Z",
@@ -191,6 +193,8 @@ describe("dashboard conversion metrics", () => {
     assert.equal(empty.status, 200)
     assert.deepEqual(empty.body.data.summary.conversion, {
       period: "2025-01",
+      from: "2025-01",
+      to: "2025-01",
       label: "January 2025 IST",
       start: "2024-12-31T18:30:00.000Z",
       end: "2025-01-31T18:30:00.000Z",
@@ -219,6 +223,70 @@ describe("dashboard conversion metrics", () => {
       "/api/dashboard/summary?period=2026-12&include=conversion"
     )
     assert.equal(extra.status, 422)
+  })
+
+  it("supports an inclusive IST month range and validates range inputs", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client } = await loginAs(admin)
+
+    await createLeadRecord(admin.id, {
+      contactName: "Dec won",
+      stage: "WON",
+      closedAt: new Date("2026-12-15T10:00:00.000Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Jan lost",
+      stage: "LOST",
+      closedAt: new Date("2027-01-10T10:00:00.000Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Feb won",
+      stage: "WON",
+      closedAt: new Date("2027-02-01T00:00:00.000Z"),
+    })
+    await createLeadRecord(admin.id, {
+      contactName: "Mar out of range",
+      stage: "WON",
+      closedAt: new Date("2027-03-01T00:00:00.000Z"),
+    })
+
+    const range = await client.get(
+      "/api/dashboard/summary?from=2026-12&to=2027-02"
+    )
+    assert.equal(range.status, 200)
+    assert.deepEqual(range.body.data.summary.conversion, {
+      from: "2026-12",
+      to: "2027-02",
+      label: "December 2026 – February 2027 IST",
+      start: "2026-11-30T18:30:00.000Z",
+      end: "2027-02-28T18:30:00.000Z",
+      won: 2,
+      lost: 1,
+      closed: 3,
+      rate: 2 / 3,
+    })
+
+    const sameMonth = await client.get(
+      "/api/dashboard/summary?from=2026-12&to=2026-12"
+    )
+    assert.equal(sameMonth.status, 200)
+    assert.equal(sameMonth.body.data.summary.conversion.period, "2026-12")
+    assert.equal(sameMonth.body.data.summary.conversion.from, "2026-12")
+    assert.equal(sameMonth.body.data.summary.conversion.to, "2026-12")
+
+    const invalid = [
+      "/api/dashboard/summary?from=2026-12",
+      "/api/dashboard/summary?to=2026-12",
+      "/api/dashboard/summary?from=2027-02&to=2026-12",
+      "/api/dashboard/summary?from=2026-12&to=2027-02&period=2026-12",
+      "/api/dashboard/summary?from=bad&to=2026-12",
+    ]
+
+    for (const url of invalid) {
+      const res = await client.get(url)
+      assert.equal(res.status, 422)
+      assert.equal(res.body.error.code, "VALIDATION_ERROR")
+    }
   })
 
   it("defaults the conversion period to the current month in IST", async () => {

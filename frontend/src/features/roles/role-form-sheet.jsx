@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import {
   AuthField,
   AuthFormError,
@@ -35,14 +35,14 @@ function PermissionGroups({
   return (
     <div className="flex flex-col gap-3">
       {Object.entries(groups).map(([module, items]) => (
-        <fieldset
+        <FieldSet
           key={module}
-          className="flex flex-col gap-3 rounded-lg border p-3"
+          className="gap-3 rounded-lg border p-3"
           disabled={disabled}
         >
-          <legend className="px-1 text-sm font-medium capitalize">
+          <FieldLegend variant="label" className="px-1 capitalize">
             {module}
-          </legend>
+          </FieldLegend>
           {items.map(({ name, description }) => (
             <Field
               key={name}
@@ -61,7 +61,7 @@ function PermissionGroups({
               />
             </Field>
           ))}
-        </fieldset>
+        </FieldSet>
       ))}
     </div>
   )

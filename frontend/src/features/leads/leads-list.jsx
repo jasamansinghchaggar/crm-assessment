@@ -18,6 +18,7 @@ import {
   CardHeader,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -69,9 +70,9 @@ function useDebounced(value, delay = 400) {
 function FilterSelect({ id, label, value, onChange, items }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <Label htmlFor={id} className="text-sm font-medium">
         {label}
-      </label>
+      </Label>
       <Select items={items} value={value} onValueChange={onChange}>
         <SelectTrigger id={id} className="w-44">
           <SelectValue />
@@ -199,9 +200,9 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex min-w-56 flex-1 flex-col gap-1">
-            <label htmlFor="lead-search" className="text-sm font-medium">
+            <Label htmlFor="lead-search" className="text-sm font-medium">
               Search
-            </label>
+            </Label>
             <Input
               id="lead-search"
               type="search"

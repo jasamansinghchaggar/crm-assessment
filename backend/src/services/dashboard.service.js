@@ -10,7 +10,7 @@ export async function getDashboardSummary(actor, query = {}) {
 
   if (permissions.includes("leads:read")) {
     const visibility = leadVisibilityWhere(actor)
-    const period = resolveIstMonthPeriod(query.period)
+    const period = resolveIstMonthPeriod(query)
     const [grouped, closedGrouped] = await Promise.all([
       prisma.lead.groupBy({
         by: ["stage"],
@@ -50,7 +50,9 @@ export async function getDashboardSummary(actor, query = {}) {
     const closed = won + lost
 
     summary.conversion = {
-      period: period.period,
+      ...(period.period ? { period: period.period } : {}),
+      from: period.from,
+      to: period.to,
       label: period.label,
       start: period.start.toISOString(),
       end: period.end.toISOString(),

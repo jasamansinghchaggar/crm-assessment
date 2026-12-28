@@ -13,6 +13,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -108,9 +109,9 @@ function StageCard({ lead, onRefresh, onSessionEnded }) {
           className="flex flex-wrap items-end gap-3"
         >
           <div className="flex flex-col gap-1">
-            <label htmlFor="lead-stage" className="text-sm font-medium">
+            <Label htmlFor="lead-stage" className="text-sm font-medium">
               Stage
-            </label>
+            </Label>
             <Select
               items={stageItems}
               value={selectedStage}
@@ -221,9 +222,9 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
             className="flex flex-wrap items-end gap-3"
           >
             <div className="flex flex-col gap-1">
-              <label htmlFor="lead-assignee" className="text-sm font-medium">
+              <Label htmlFor="lead-assignee" className="text-sm font-medium">
                 Assignee
-              </label>
+              </Label>
               <Select
                 items={assigneeItems}
                 value={selectedAssignee}

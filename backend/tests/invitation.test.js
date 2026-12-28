@@ -251,6 +251,78 @@ describe("invitations", () => {
     assert.equal(verify.status, 200)
   })
 
+  it("revokes a pending invitation and clears its link", async () => {
+    const { client, csrf } = await adminSession()
+    const email = uniqueEmail("revoke")
+    const created = await createInvitation({ client, csrf, email })
+    const invitationId = created.body.data.invitation.id
+    const token = emails.lastToken()
+
+    const res = await client
+      .post(`/api/invitations/${invitationId}/revoke`)
+      .set("x-csrf-token", csrf)
+
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.invitation.id, invitationId)
+
+    const invitation = await prisma.invitation.findUnique({
+      where: { id: invitationId },
+    })
+    assert.ok(invitation)
+    assert.ok(invitation.revokedAt)
+    assert.equal(invitation.acceptedAt, null)
+
+    const verify = await api().post("/api/invitations/verify").send({ token })
+    const register = await api()
+      .post("/api/auth/register")
+      .send({ token, password: "BrandNew123!" })
+
+    assert.equal(verify.status, 400)
+    assert.equal(verify.body.error.code, "INVALID_INVITATION")
+    assert.equal(register.status, 400)
+    assert.equal(register.body.error.code, "INVALID_INVITATION")
+
+    const list = await client.get("/api/invitations")
+    const row = list.body.data.invitations.find(({ id }) => id === invitationId)
+    assert.equal(row.status, "REVOKED")
+    assert.equal(row.canRevoke, false)
+    assert.equal(row.canResend, false)
+
+    const again = await client
+      .post(`/api/invitations/${invitationId}/revoke`)
+      .set("x-csrf-token", csrf)
+    assert.equal(again.status, 200)
+  })
+
+  it("does not revoke an accepted invitation", async () => {
+    const { client, csrf } = await adminSession()
+    const email = uniqueEmail("revokeaccepted")
+    const created = await createInvitation({ client, csrf, email })
+    const invitationId = created.body.data.invitation.id
+
+    await api()
+      .post("/api/auth/register")
+      .send({ token: emails.lastToken(), password: "BrandNew123!" })
+
+    const res = await client
+      .post(`/api/invitations/${invitationId}/revoke`)
+      .set("x-csrf-token", csrf)
+
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error.code, "INVITATION_ALREADY_ACCEPTED")
+  })
+
+  it("returns 404 when revoking an unknown invitation", async () => {
+    const { client, csrf } = await adminSession()
+
+    const res = await client
+      .post("/api/invitations/missing-invitation/revoke")
+      .set("x-csrf-token", csrf)
+
+    assert.equal(res.status, 404)
+    assert.equal(res.body.error.code, "INVITATION_NOT_FOUND")
+  })
+
   it("normalizes invited email addresses", async () => {
     const { client, csrf } = await adminSession()
     const email = uniqueEmail("MixedCase")
