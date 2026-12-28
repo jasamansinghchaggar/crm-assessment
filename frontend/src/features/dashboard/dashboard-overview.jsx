@@ -29,8 +29,14 @@ import {
 } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
-import { loadDashboardSummary } from "@/features/dashboard/dashboard-api"
+import {
+  loadDashboardFollowUps,
+  loadDashboardSummary,
+} from "@/features/dashboard/dashboard-api"
 import { MonthPicker } from "@/features/dashboard/month-picker"
+import { formatDateTime } from "@/features/leads/lead-display"
+import { TeamListState } from "@/features/team/team-list-controls"
+import { useTeamData } from "@/features/team/use-team-data"
 
 const STATUS_LABELS = {
   NEW: "New",
@@ -94,7 +100,7 @@ function SummaryCard({
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8">
-        <div className="shrink-0 sm:w-32">{metric}</div>
+        {metric && <div className="shrink-0 sm:w-32">{metric}</div>}
         {children}
       </CardContent>
     </Card>
@@ -228,6 +234,60 @@ function ConversionCard({
   )
 }
 
+function FollowUpSnapshotCard({ link, onSessionEnded }) {
+  const [version, setVersion] = useState(0)
+  const result = useTeamData(loadDashboardFollowUps, {
+    version,
+    onSessionEnded,
+  })
+  if (result?.error?.status === 403) return null
+
+  const snapshot = result?.data
+
+  return (
+    <SummaryCard
+      link={{ ...link, path: `${link.path}?view=all` }}
+      title="Follow-up snapshot"
+      description="All follow-ups on leads you can access."
+      action="View follow-ups"
+      metric={
+        snapshot && <Metric label="Total follow-ups" value={snapshot.total} />
+      }
+    >
+      <TeamListState
+        result={result}
+        retry={() => setVersion((value) => value + 1)}
+      >
+        {snapshot && (
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              <Metric label="Upcoming" value={snapshot.upcoming} />
+              <Metric label="Overdue" value={snapshot.overdue} />
+              <Metric label="Completed" value={snapshot.completed} />
+            </div>
+            {snapshot.total === 0 && (
+              <Empty className="items-start p-0 text-left">
+                <EmptyHeader className="items-start">
+                  <EmptyTitle>No follow-ups yet</EmptyTitle>
+                  <EmptyDescription>
+                    Schedule a follow-up from a lead’s details.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )}
+            <p className="text-xs text-muted-foreground">
+              As of{" "}
+              <time dateTime={snapshot.asOf}>
+                {formatDateTime(snapshot.asOf)}
+              </time>
+            </p>
+          </div>
+        )}
+      </TeamListState>
+    </SummaryCard>
+  )
+}
+
 export function DashboardOverview({ links, onSessionEnded }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
@@ -348,6 +408,17 @@ export function DashboardOverview({ links, onSessionEnded }) {
         refreshing={refreshing}
         onFromChange={handleFromChange}
         onToChange={handleToChange}
+      />
+    )
+  }
+
+  const followUpsLink = links.find(({ path }) => path.endsWith("/followups"))
+  if (followUpsLink) {
+    cards.push(
+      <FollowUpSnapshotCard
+        key="follow-up-snapshot"
+        link={followUpsLink}
+        onSessionEnded={onSessionEnded}
       />
     )
   }

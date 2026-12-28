@@ -25,6 +25,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { AuthFormError } from "@/features/auth/auth-form-fields"
+import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadFormSheet } from "@/features/leads/lead-form"
 import {
   assignLead,
@@ -270,7 +271,7 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
   )
 }
 
-export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
+export function LeadDetail({ leadId, home, permissions, currentUserId, onSessionEnded }) {
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(false)
 
@@ -398,6 +399,17 @@ export function LeadDetail({ leadId, home, permissions, onSessionEnded }) {
               key={`${lead.id}:${lead.assignedTo?.id ?? NONE}`}
               lead={lead}
               onRefresh={refresh}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
+
+          {permissions.includes("followups:read") && (
+            <FollowUpsPanel
+              key={lead.id}
+              lead={lead}
+              home={home}
+              permissions={permissions}
+              currentUserId={currentUserId}
               onSessionEnded={onSessionEnded}
             />
           )}

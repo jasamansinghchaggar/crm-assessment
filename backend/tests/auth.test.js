@@ -471,6 +471,9 @@ describe("logout and current user", () => {
     assert.deepEqual(res.body.data.user.role.name, "SALES_MANAGER")
     assert.deepEqual(res.body.data.user.permissions, [
       "dashboard:read",
+      "followups:create",
+      "followups:read",
+      "followups:update",
       "leads:assign",
       "leads:create",
       "leads:read",

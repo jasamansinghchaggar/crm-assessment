@@ -76,6 +76,7 @@ model User {
   leadAssignmentsTo   LeadAssignmentHistory[]  @relation("AssignmentTo")
   leadAssignmentsMade LeadAssignmentHistory[]  @relation("AssignmentActor")
   leadStageChanges    LeadStageHistory[]       @relation("StageChangedBy")
+  followups           FollowUp[]
 
   @@index([roleId])
   @@index([departmentId])
@@ -225,6 +226,7 @@ model Lead {
 
   assignmentHistory LeadAssignmentHistory[]
   stageHistory      LeadStageHistory[]
+  followups         FollowUp[]
 
   @@index([stage])
   @@index([assignedToId])
@@ -233,6 +235,23 @@ model Lead {
   @@index([createdAt])
   @@index([email])
   @@index([company])
+}
+
+model FollowUp {
+  id                String    @id @default(cuid())
+  title             String
+  dueAt             DateTime
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  leadId            String
+  lead              Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  responsibleUserId String
+  responsibleUser   User      @relation(fields: [responsibleUserId], references: [id], onDelete: Restrict)
+
+  @@index([completedAt, dueAt])
+  @@index([leadId, dueAt])
+  @@index([responsibleUserId, completedAt, dueAt])
 }
 
 model LeadAssignmentHistory {

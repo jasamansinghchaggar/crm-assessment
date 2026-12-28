@@ -301,6 +301,7 @@ describe("role protection and delegation", () => {
           "users:update",
           "users:invite",
           "leads:read",
+          "followups:read",
           "reports:read",
           "dashboard:read",
         ],

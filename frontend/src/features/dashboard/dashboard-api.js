@@ -1,5 +1,9 @@
 import { authenticatedRequest } from "@/lib/auth"
 
+export function loadDashboardFollowUps(signal) {
+  return authenticatedRequest("dashboard/followups", { signal })
+}
+
 export function loadDashboardSummary(signal, { period, from, to } = {}) {
   const params = new URLSearchParams()
 

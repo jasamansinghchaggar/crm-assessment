@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { after, before, beforeEach, describe, it } from "node:test"
+import { getFollowUpStatistics } from "@/services/follow-up-statistics.service.js"
 import {
   closeDatabase,
   createUser,
@@ -57,6 +58,146 @@ function createLeadRecord(createdById, overrides = {}) {
     },
   })
 }
+
+describe("dashboard follow-up snapshot", () => {
+  const url = "/api/dashboard/followups"
+  const past = "2020-01-01T00:00:00.000Z"
+  const future = "2099-01-01T00:00:00.000Z"
+
+  it("splits open follow-ups at the exact due time and counts completed work once", async () => {
+    const now = new Date("2026-12-28T10:00:00.000Z")
+    const admin = await makeUser("ADMIN")
+    const lead = await createLeadRecord(admin.id)
+    await prisma.followUp.createMany({
+      data: [
+        { title: "Upcoming", dueAt: new Date(now.getTime() + 1) },
+        { title: "Due now", dueAt: now },
+        {
+          title: "Completed past due",
+          dueAt: new Date(past),
+          completedAt: now,
+        },
+      ].map((followup) => ({
+        ...followup,
+        leadId: lead.id,
+        responsibleUserId: admin.id,
+      })),
+    })
+
+    const actor = { ...admin, role: { scope: "ORGANIZATION" } }
+    assert.deepEqual(await getFollowUpStatistics(actor, now), {
+      upcoming: 1,
+      overdue: 1,
+      completed: 1,
+      total: 3,
+      asOf: now.toISOString(),
+    })
+  })
+
+  it("returns zeros and reflects creation, rescheduling, and completion", async () => {
+    const admin = await makeUser("ADMIN")
+    const { client, csrf } = await loginAs(admin)
+    const lead = await createLeadRecord(admin.id)
+
+    async function assertCounts(expected) {
+      const {
+        body: { data },
+      } = await client.get(url).expect(200)
+      const { asOf, ...counts } = data
+      assert.equal(new Date(asOf).toISOString(), asOf)
+      assert.deepEqual(counts, expected)
+    }
+
+    await assertCounts({ upcoming: 0, overdue: 0, completed: 0, total: 0 })
+    const {
+      body: {
+        data: { followup },
+      },
+    } = await client
+      .post("/api/followups")
+      .set("x-csrf-token", csrf)
+      .send({ leadId: lead.id, title: "Call prospect", dueAt: future })
+      .expect(201)
+    await assertCounts({ upcoming: 1, overdue: 0, completed: 0, total: 1 })
+
+    await client
+      .patch(`/api/followups/${followup.id}`)
+      .set("x-csrf-token", csrf)
+      .send({ dueAt: past })
+      .expect(200)
+    await assertCounts({ upcoming: 0, overdue: 1, completed: 0, total: 1 })
+
+    await client
+      .post(`/api/followups/${followup.id}/complete`)
+      .set("x-csrf-token", csrf)
+      .expect(200)
+    await assertCounts({ upcoming: 0, overdue: 0, completed: 1, total: 1 })
+  })
+
+  it("counts the same visible records as management across lead scopes", async () => {
+    const department = await prisma.department.create({
+      data: { name: "Regional sales" },
+    })
+    const manager = await makeUser("SALES_MANAGER", {
+      departmentId: department.id,
+    })
+    const rep = await makeUser("SALES_REP", { departmentId: department.id })
+    const otherRep = await makeUser("SALES_REP")
+    const admin = await makeUser("ADMIN")
+    const viewer = await makeUser("VIEWER")
+    const inScope = await createLeadRecord(admin.id, { assignedToId: rep.id })
+    const outside = await createLeadRecord(admin.id, {
+      assignedToId: otherRep.id,
+    })
+    const unassigned = await createLeadRecord(admin.id)
+    await prisma.followUp.createMany({
+      data: [inScope, outside, unassigned].map((lead) => ({
+        title: "Check progress",
+        dueAt: new Date(past),
+        leadId: lead.id,
+        responsibleUserId: admin.id,
+      })),
+    })
+
+    for (const [user, total] of [
+      [rep, 1],
+      [manager, 2],
+      [admin, 3],
+      [viewer, 3],
+    ]) {
+      const { client } = await loginAs(user)
+      const {
+        body: { data },
+      } = await client.get(url).expect(200)
+      const list = await client.get("/api/followups?status=OVERDUE").expect(200)
+      assert.equal(data.total, total)
+      assert.equal(data.overdue, list.body.data.followups.length)
+    }
+
+    const { client } = await loginAs(manager)
+    await client.get(url).query({ leadId: outside.id }).expect(422)
+    await client.get(url).query({ from: "2026-12", to: "2026-12" }).expect(422)
+  })
+
+  it("requires authentication and all three read permissions", async () => {
+    await api().get(url).expect(401)
+
+    for (const name of ["dashboard:read", "leads:read", "followups:read"]) {
+      const user = await makeUser("ADMIN")
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { name },
+      })
+      await prisma.userPermissionOverride.create({
+        data: { userId: user.id, permissionId: permission.id, allowed: false },
+      })
+
+      const { client } = await loginAs(user)
+      await client.get(url).expect(403)
+      if (name === "followups:read")
+        await client.get("/api/dashboard/summary").expect(200)
+    }
+  })
+})
 
 describe("dashboard summary", () => {
   it("requires authentication and dashboard access", async () => {
@@ -447,7 +588,9 @@ describe("dashboard conversion metrics", () => {
     assert.equal(managerConversion.lost, 0)
     assert.equal(managerConversion.closed, 2)
 
-    const managerNoDeptConversion = await conversionFor(managerWithoutDepartment)
+    const managerNoDeptConversion = await conversionFor(
+      managerWithoutDepartment
+    )
     assert.equal(managerNoDeptConversion.won, 1)
     assert.equal(managerNoDeptConversion.lost, 0)
     assert.equal(managerNoDeptConversion.closed, 1)

@@ -118,6 +118,7 @@ test("clears exceptions on reassignment and keeps the existing role assignment l
   assert.deepEqual(result.body.data.overrides, [])
   assert.deepEqual(result.body.data.effectivePermissions, [
     "dashboard:read",
+    "followups:read",
     "leads:read",
     "reports:read",
   ])

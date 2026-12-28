@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+export const dashboardFollowUpsQuerySchema = z.strictObject({})
+
 const monthSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Month must be a valid YYYY-MM value")

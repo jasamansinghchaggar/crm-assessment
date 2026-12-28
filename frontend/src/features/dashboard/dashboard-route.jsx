@@ -1,5 +1,6 @@
 import {
   IconBuilding,
+  IconCalendarDue,
   IconKey,
   IconLayoutDashboard,
   IconMailPlus,
@@ -12,6 +13,7 @@ import { matchPath, Navigate, useLocation } from "react-router"
 
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
+import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadDetail } from "@/features/leads/lead-detail"
 import { LeadsList } from "@/features/leads/leads-list"
 import { ProfilePage, profilePath } from "@/features/profile/profile-page"
@@ -53,6 +55,18 @@ export default function DashboardRoute({
             group: WORKSPACE,
             description: "Track new contacts through the pipeline.",
             Component: LeadsList,
+          },
+        ]
+      : []),
+    ...(dashboard && permissions.includes("leads:read") && permissions.includes("followups:read")
+      ? [
+          {
+            path: `${home}/followups`,
+            label: "Follow-ups",
+            icon: IconCalendarDue,
+            group: WORKSPACE,
+            description: "Manage scheduled follow-ups and overdue reminders.",
+            Component: FollowUpsPanel,
           },
         ]
       : []),
@@ -142,6 +156,7 @@ export default function DashboardRoute({
           leadId={detailMatch.params.leadId}
           home={home}
           permissions={permissions}
+          currentUserId={user.id}
           onSessionEnded={onSessionEnded}
         />
       </DashboardLayout>

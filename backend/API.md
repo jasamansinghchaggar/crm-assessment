@@ -344,6 +344,19 @@ Dashboard errors:
 | 403    | `FORBIDDEN`       | Caller lacks `dashboard:read`                  |
 | 422    | `VALIDATION_ERROR`| Invalid month/range or unknown query parameter |
 
+#### Follow-up snapshot
+
+`GET /api/dashboard/followups` requires `dashboard:read`, `leads:read`, and
+`followups:read`. It takes no query parameters and returns
+`data: { upcoming, overdue, completed, total, asOf }`.
+
+The counts cover all follow-ups on leads the caller can see, regardless of
+assignee or conversion period. `asOf` is a UTC ISO 8601 timestamp. Open
+follow-ups due after `asOf` are upcoming; open follow-ups due at or before it
+are overdue. Completed follow-ups count only as completed, and `total` is
+the sum of the three buckets. All counts come from one database snapshot.
+Unknown query parameters return `422 VALIDATION_ERROR`.
+
 ### Sessions
 
 | Method | Endpoint                 | Access        |
@@ -460,6 +473,40 @@ same company with a different email, are allowed.
 | 404    | `LEAD_NOT_FOUND`         | Lead does not exist or is outside caller scope      |
 | 409    | `DUPLICATE_LEAD`         | Matching email and company already exist            |
 | 422    | `VALIDATION_ERROR`       | Invalid body, query, or route parameters            |
+
+## Follow-up Management
+
+All endpoints require `leads:read` and `followups:read`. Only follow-ups whose
+leads are visible under the existing lead policy are returned or editable.
+
+| Method | Endpoint | Additional permission | Input |
+| --- | --- | --- | --- |
+| GET | `/api/followups` | — | `page`, `limit`, optional `leadId`, `mine=true`, `status` |
+| POST | `/api/followups` | `followups:create` | `leadId`, `title`, `dueAt`, optional `responsibleUserId` |
+| PATCH | `/api/followups/:id` | `followups:update` | `dueAt` |
+| POST | `/api/followups/:id/complete` | `followups:update` | none |
+
+Writes require CSRF. `dueAt` is an ISO 8601 timestamp with an explicit timezone
+and is stored in UTC. The title is required and limited to 200 characters.
+Responsibility defaults to the caller. Callers with `leads:assign` may also
+choose the lead's current active assignee. Lead reassignment does not rewrite
+existing follow-up ownership.
+
+The list returns `{ followups, hasMore }`, ordered by due time then ID. The
+optional status filter accepts `OPEN` (both upcoming and overdue), `UPCOMING`,
+`OVERDUE`, and `COMPLETED`. Open
+follow-ups become overdue at `dueAt`; completed follow-ups remain completed.
+Each record includes `id`, `title`, `lead: { id, contactName }`,
+`responsibleUser: { id, name, email }`, `dueAt`, `completedAt`, `createdAt`,
+`updatedAt`, and `status`. Writes return `{ followup }` (201 for create, 200
+otherwise). Completion is idempotent and records a single completion timestamp.
+Completed records remain in history and cannot be rescheduled.
+
+Invalid input returns `422 VALIDATION_ERROR`; inaccessible or missing scoped
+records return `404`; an ineligible assignee returns
+`403 FOLLOWUP_ASSIGNEE_NOT_ALLOWED`. Rescheduling a completed record returns
+`409 FOLLOWUP_COMPLETED`; conflicting concurrent writes can return
+`409 FOLLOWUP_CONFLICT` and may be retried after refreshing.
 
 ## Permissions
 
