@@ -1,16 +1,26 @@
+import { IconCalendarDue, IconPlus } from "@tabler/icons-react"
 import { useId, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
   Select,
@@ -88,7 +98,9 @@ export function FollowUpsPanel({
   const result = useLeadData(loadFollowUps, { input, version, onSessionEnded })
   const rows = result?.data?.followups
   const canCreate = lead && permissions.includes("followups:create")
+  const canSchedule = permissions.includes("followups:create")
   const canUpdate = permissions.includes("followups:update")
+  const isFiltered = status !== "ALL" || mine
   const assignee =
     editor?.creating &&
     permissions.includes("leads:assign") &&
@@ -142,17 +154,23 @@ export function FollowUpsPanel({
 
   return (
     <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>Follow-ups</CardTitle>
-        <CardDescription>
-          {lead
-            ? "Schedule and track follow-ups for this lead."
-            : "Review upcoming work and overdue reminders. Open a lead to schedule a follow-up."}
-        </CardDescription>
-      </CardHeader>
+      {lead && (
+        <CardHeader>
+          <CardTitle className="font-sans text-lg leading-7">Follow-ups</CardTitle>
+          <CardDescription>Track follow-ups for this lead.</CardDescription>
+          {canCreate && (
+            <CardAction>
+              <Button disabled={pending} onClick={() => setEditor({ creating: true })}>
+                <IconPlus data-icon="inline-start" aria-hidden="true" />
+                Schedule follow-up
+              </Button>
+            </CardAction>
+          )}
+        </CardHeader>
+      )}
       <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end gap-4">
-          <Field className="w-auto">
+        <div role="group" aria-label="Follow-up filters" className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <Field className="w-auto gap-2">
             <FieldLabel htmlFor={`${id}-status`}>Status</FieldLabel>
             <Select
               items={statuses}
@@ -162,7 +180,7 @@ export function FollowUpsPanel({
                 setPage(1)
               }}
             >
-              <SelectTrigger id={`${id}-status`} className="w-36">
+              <SelectTrigger id={`${id}-status`} className="w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -177,7 +195,7 @@ export function FollowUpsPanel({
             </Select>
           </Field>
           {!lead && (
-            <Field orientation="horizontal" className="w-auto self-center">
+            <Field orientation="horizontal" className="min-h-8 w-auto items-center gap-2">
               <Checkbox
                 id={`${id}-mine`}
                 checked={mine}
@@ -189,22 +207,13 @@ export function FollowUpsPanel({
               <FieldLabel htmlFor={`${id}-mine`}>Assigned to me</FieldLabel>
             </Field>
           )}
-          {canCreate && (
-            <Button
-              disabled={pending}
-              onClick={() => setEditor({ creating: true })}
-            >
-              Schedule follow-up
-            </Button>
-          )}
         </div>
         <AuthFormError error={error} />
         <TeamListState
           result={result}
           retry={refresh}
-          empty="No follow-ups match this view."
         >
-          {rows?.length > 0 && (
+          {rows?.length > 0 ? (
             <Table aria-label="Follow-ups">
               <TableHeader>
                 <TableRow>
@@ -223,7 +232,7 @@ export function FollowUpsPanel({
                   )
                   return (
                     <TableRow key={followup.id}>
-                      <TableCell className="min-w-36 wrap-anywhere whitespace-normal">
+                      <TableCell className="min-w-36 wrap-anywhere whitespace-normal font-medium">
                         {followup.title}
                       </TableCell>
                       {!lead && (
@@ -284,6 +293,41 @@ export function FollowUpsPanel({
                 })}
               </TableBody>
             </Table>
+          ) : (
+            <Empty className="border bg-muted/25 py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <IconCalendarDue aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle className="font-sans">
+                  {isFiltered ? "No matching follow-ups" : "No follow-ups yet"}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {isFiltered
+                    ? "Clear the filters to see all follow-ups in this view."
+                    : canSchedule
+                      ? "Schedule a follow-up from a lead’s details."
+                      : "No follow-ups have been scheduled in this view."}
+                </EmptyDescription>
+              </EmptyHeader>
+              {(isFiltered || (!lead && canSchedule)) && (
+                <EmptyContent>
+                  {isFiltered ? (
+                    <Button variant="outline" onClick={() => {
+                      setStatus("ALL")
+                      setMine(false)
+                      setPage(1)
+                    }}>
+                      Clear filters
+                    </Button>
+                  ) : (
+                    <Link to={`${home}/leads`} className={buttonVariants({ variant: "outline" })}>
+                      View leads
+                    </Link>
+                  )}
+                </EmptyContent>
+              )}
+            </Empty>
           )}
         </TeamListState>
         <TeamPagination
