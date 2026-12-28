@@ -4,7 +4,7 @@ import {
   IconSortAscending,
   IconSortDescending,
 } from "@tabler/icons-react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import { notify } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
@@ -91,6 +91,7 @@ function FilterSelect({ id, label, value, onChange, items }) {
 }
 
 export function LeadsList({ home, permissions, onSessionEnded }) {
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -111,9 +112,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
 
   const loadFilterAssignees = useCallback(
     (signal) =>
-      canAssign
-        ? loadAssignees(signal)
-        : Promise.resolve({ assignees: [] }),
+      canAssign ? loadAssignees(signal) : Promise.resolve({ assignees: [] }),
     [canAssign]
   )
   const assigneeInput = useMemo(() => ({}), [])
@@ -137,7 +136,11 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
     }),
     [page, q, stage, source, assignee, sort, order]
   )
-  const result = useLeadData(loadLeads, { input, version: retry, onSessionEnded })
+  const result = useLeadData(loadLeads, {
+    input,
+    version: retry,
+    onSessionEnded,
+  })
   const leads = result?.data?.leads
   const hasMore = result?.data?.hasMore
 
@@ -160,10 +163,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
     refresh()
   }
 
-  const stageFilterItems = [
-    { label: "All stages", value: ALL },
-    ...stageItems,
-  ]
+  const stageFilterItems = [{ label: "All stages", value: ALL }, ...stageItems]
   const sourceFilterItems = [
     { label: "All sources", value: ALL },
     ...sourceItems,
@@ -296,11 +296,25 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
                 <TableBody>
                   {leads.map((lead) => {
                     const stageStyle = stageBadge(lead.stage)
+                    const leadPath = `${home}/leads/${lead.id}`
                     return (
-                      <TableRow key={lead.id}>
+                      <TableRow
+                        key={lead.id}
+                        className="cursor-pointer"
+                        onClick={(event) => {
+                          if (
+                            event.target.closest(
+                              "a, button, input, select, textarea, label"
+                            )
+                          ) {
+                            return
+                          }
+                          navigate(leadPath)
+                        }}
+                      >
                         <TableCell>
                           <Link
-                            to={`${home}/leads/${lead.id}`}
+                            to={leadPath}
                             className="font-medium underline-offset-4 hover:underline"
                           >
                             {lead.contactName}
