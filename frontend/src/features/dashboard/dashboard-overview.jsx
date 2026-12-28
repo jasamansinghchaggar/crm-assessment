@@ -1,9 +1,13 @@
 import {
+  IconAlertCircle,
   IconBuilding,
   IconCalculator,
+  IconCalendarDue,
   IconChartBar,
   IconCircleCheck,
   IconCircleX,
+  IconClock,
+  IconListCheck,
   IconMail,
   IconSitemap,
   IconTrophy,
@@ -107,14 +111,18 @@ function SummaryCard({
   )
 }
 
-function SummaryDetail({ icon: Icon, title, children }) {
+function SummaryDetail({ icon: Icon, title, value, children }) {
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3 rounded-lg bg-muted/50 p-3">
       <div className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground">
         <Icon aria-hidden="true" className="size-5" />
       </div>
       <div>
-        <p className="font-medium">{title}</p>
+        {value == null ? (
+          <p className="font-medium">{title}</p>
+        ) : (
+          <p className="text-3xl font-semibold tabular-nums">{value}</p>
+        )}
         <p className="text-sm text-muted-foreground">{children}</p>
       </div>
     </div>
@@ -250,9 +258,6 @@ function FollowUpSnapshotCard({ link, onSessionEnded }) {
       title="Follow-up snapshot"
       description="All follow-ups on leads you can access."
       action="View follow-ups"
-      metric={
-        snapshot && <Metric label="Total follow-ups" value={snapshot.total} />
-      }
     >
       <TeamListState
         result={result}
@@ -260,27 +265,29 @@ function FollowUpSnapshotCard({ link, onSessionEnded }) {
       >
         {snapshot && (
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="grid grid-cols-3 gap-3">
-              <Metric label="Upcoming" value={snapshot.upcoming} />
-              <Metric label="Overdue" value={snapshot.overdue} />
-              <Metric label="Completed" value={snapshot.completed} />
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">
+              <SummaryDetail icon={IconCalendarDue} value={snapshot.total}>
+                Total follow-ups
+              </SummaryDetail>
+              <SummaryDetail icon={IconClock} value={snapshot.upcoming}>
+                Upcoming
+              </SummaryDetail>
+              <SummaryDetail icon={IconAlertCircle} value={snapshot.overdue}>
+                Overdue
+              </SummaryDetail>
+              <SummaryDetail icon={IconListCheck} value={snapshot.completed}>
+                Completed
+              </SummaryDetail>
             </div>
-            {snapshot.total === 0 && (
-              <Empty className="items-start p-0 text-left">
-                <EmptyHeader className="items-start">
-                  <EmptyTitle>No follow-ups yet</EmptyTitle>
-                  <EmptyDescription>
-                    Schedule a follow-up from a lead’s details.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
-            <p className="text-xs text-muted-foreground">
-              As of{" "}
-              <time dateTime={snapshot.asOf}>
-                {formatDateTime(snapshot.asOf)}
-              </time>
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-muted-foreground">
+              {snapshot.total === 0 && <p className="text-sm">No follow-ups yet.</p>}
+              <p className="ml-auto text-xs">
+                As of{" "}
+                <time dateTime={snapshot.asOf}>
+                  {formatDateTime(snapshot.asOf)}
+                </time>
+              </p>
+            </div>
           </div>
         )}
       </TeamListState>
