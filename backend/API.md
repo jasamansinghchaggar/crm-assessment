@@ -99,7 +99,12 @@ Validation failures use HTTP 422 and include field-level details:
       "email": "jane@example.com",
       "name": "Jane Doe",
       "status": "ACTIVE",
-      "role": { "id": "cm...", "name": "SALES_REP" },
+      "role": {
+        "id": "cm...",
+        "name": "SALES_REP",
+        "systemKey": "SALES_REP",
+        "scope": "OWN"
+      },
       "permissions": ["dashboard:read", "leads:read"]
     }
   }
@@ -202,9 +207,73 @@ authenticated API request, including requests from existing sessions.
 
 ### Roles
 
-`GET /api/roles` requires `roles:read` and returns `data: { roles }` containing
-roles the caller may assign (`id`, `name`), using the same privilege rule as
-invitations.
+| Method | Endpoint                | Access          | Body                                      |
+| ------ | ----------------------- | --------------- | ----------------------------------------- |
+| GET    | `/api/roles`            | `roles:read`    | none                                      |
+| GET    | `/api/roles/permissions`| `roles:read`    | none                                      |
+| GET    | `/api/roles/:id`        | `roles:read`    | none                                      |
+| POST   | `/api/roles`            | `roles:create`  | `name`, `description`, `permissions`      |
+| PATCH  | `/api/roles/:id`        | `roles:update`  | any of `name`, `description`, `permissions` |
+| DELETE | `/api/roles/:id`        | `roles:delete`  | none                                      |
+
+Role management endpoints require CSRF for writes. `GET /api/roles` is the
+paginated management directory and returns `data: { roles, hasMore }`. Each
+role includes `id`, `name`, `description`, `isSystem`, `systemKey`, `scope`,
+sorted `permissions` names, `userCount`, `pendingInvitationCount`, `createdAt`,
+and `updatedAt`. It supports positive integer `page` and `limit` query
+parameters with the same bounds as other list endpoints.
+
+`GET /api/roles/permissions` returns `data: { permissions }`, the permission
+catalog as `{ name, description }` entries.
+
+`GET /api/roles/:id` returns `data: { role }` with the same fields as the
+directory. Missing roles return `404 ROLE_NOT_FOUND`.
+
+Create accepts a trimmed `name` (1–100 characters), an optional `description`
+(empty becomes `null`, maximum 500 characters), and an optional `permissions`
+array of known permission names (defaults to `[]`). Duplicate permission names,
+unknown names, and fields other than these are rejected with
+`422 VALIDATION_ERROR`. Create returns `201` with `data: { role }`. Custom roles
+receive `scope: "OWN"` and are never eligible lead assignees.
+
+Update accepts any of `name`, `description`, and `permissions`, with at least
+one field required. Providing `permissions` replaces the complete set. Delete
+returns `data: { role: { id } }` and only succeeds when no users or invitations
+reference the role.
+
+Built-in roles (`ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`) are identified
+by `systemKey` and are immutable through the API. Only custom roles can be
+edited or deleted.
+
+Delegation rules apply to writes: the actor cannot grant a permission they do
+not hold, cannot edit or delete a role whose current permissions exceed their
+own, and cannot edit or delete the role assigned to themselves. A role can only
+be assigned to users or invitations when the actor holds every permission the
+role grants. Role changes apply on the next authenticated API request.
+
+`GET /api/invitations/roles` remains the assignable-role source for user and
+invitation pickers; `GET /api/roles` is the management directory.
+
+#### Role errors
+
+| Status | Code                          | Meaning                                               |
+| ------ | ----------------------------- | ----------------------------------------------------- |
+| 401    | `UNAUTHENTICATED`             | Missing or invalid session                            |
+| 403    | `FORBIDDEN`                   | Caller lacks the required permission                  |
+| 403    | `SYSTEM_ROLE_PROTECTED`       | Attempt to edit or delete a built-in role             |
+| 403    | `SELF_ROLE_NOT_ALLOWED`       | Attempt to edit or delete the caller's own role       |
+| 403    | `ROLE_ACCESS_NOT_ALLOWED`     | Existing role has permissions beyond the caller       |
+| 403    | `PERMISSION_GRANT_NOT_ALLOWED`| Attempt to grant a permission the caller lacks        |
+| 403    | `ROLE_NOT_ALLOWED`            | Assignment of a role with permissions beyond caller   |
+| 404    | `ROLE_NOT_FOUND`              | Role does not exist                                   |
+| 409    | `ROLE_ALREADY_EXISTS`         | Another role has the same normalized name             |
+| 409    | `ROLE_IN_USE`                 | Role is referenced by users or invitations            |
+| 409    | `ROLE_CONFLICT`               | Concurrent role change; refresh and try again         |
+| 422    | `VALIDATION_ERROR`            | Invalid body, query, or route parameters              |
+
+`409 ROLE_IN_USE` includes `error.details` with `userCount`,
+`pendingInvitationCount`, and `invitationCount`. Deleting a role is rejected
+rather than reassigning or deleting users.
 
 ### Sessions
 

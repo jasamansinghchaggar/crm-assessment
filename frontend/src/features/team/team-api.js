@@ -8,13 +8,9 @@ export function loadAssignableRoles(signal) {
   return authenticatedRequest("invitations/roles", { signal })
 }
 
-export function loadRoles(signal) {
-  return authenticatedRequest("roles", { signal })
-}
-
 export async function loadUserEditOptions(signal) {
   const [{ roles }, { departments }] = await Promise.all([
-    loadRoles(signal),
+    loadAssignableRoles(signal),
     loadDepartments(signal, 1),
   ])
   return { roles, departments }

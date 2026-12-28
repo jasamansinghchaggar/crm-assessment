@@ -79,51 +79,66 @@ async function deliverInvitation(invitation, token) {
 }
 
 export async function createInvitation({ email, roleId, invitedBy }) {
-  const role = await getAssignableRole(invitedBy.permissions, roleId)
   const token = generateOpaqueToken()
+  let invitation
 
-  const invitation = await prisma.$transaction(async (tx) => {
-    const existingUser = await tx.user.findUnique({ where: { email } })
+  try {
+    invitation = await prisma.$transaction(async (tx) => {
+      const role = await getAssignableRole(
+        invitedBy.permissions,
+        roleId,
+        tx
+      )
+      const existingUser = await tx.user.findUnique({ where: { email } })
 
-    if (
-      existingUser &&
-      (existingUser.status !== "PENDING" || existingUser.deletedAt)
-    ) {
-      throw new AppError("A user with this email already exists", {
-        status: 409,
-        code: "EMAIL_ALREADY_REGISTERED",
+      if (
+        existingUser &&
+        (existingUser.status !== "PENDING" || existingUser.deletedAt)
+      ) {
+        throw new AppError("A user with this email already exists", {
+          status: 409,
+          code: "EMAIL_ALREADY_REGISTERED",
+        })
+      }
+
+      const user =
+        existingUser ??
+        (await tx.user.create({
+          data: { email, roleId: role.id, status: "PENDING" },
+        }))
+
+      await tx.invitation.updateMany({
+        where: { userId: user.id, acceptedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
+
+      if (existingUser) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { roleId: role.id },
+        })
+      }
+
+      return tx.invitation.create({
+        data: {
+          email,
+          userId: user.id,
+          roleId: role.id,
+          invitedById: invitedBy.id,
+          tokenHash: hashToken(token),
+          expiresAt: invitationExpiry(),
+        },
+      })
+    })
+  } catch (error) {
+    if (error?.code === "P2003") {
+      throw new AppError("Role not found", {
+        status: 404,
+        code: "ROLE_NOT_FOUND",
       })
     }
-
-    const user =
-      existingUser ??
-      (await tx.user.create({
-        data: { email, roleId: role.id, status: "PENDING" },
-      }))
-
-    await tx.invitation.updateMany({
-      where: { userId: user.id, acceptedAt: null, revokedAt: null },
-      data: { revokedAt: new Date() },
-    })
-
-    if (existingUser) {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { roleId: role.id },
-      })
-    }
-
-    return tx.invitation.create({
-      data: {
-        email,
-        userId: user.id,
-        roleId: role.id,
-        invitedById: invitedBy.id,
-        tokenHash: hashToken(token),
-        expiresAt: invitationExpiry(),
-      },
-    })
-  })
+    throw error
+  }
 
   await deliverInvitation(invitation, token)
 
