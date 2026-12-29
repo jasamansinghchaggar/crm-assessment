@@ -455,6 +455,48 @@ caller's scope.
 `SALES_REP` users the caller may assign to, with `id`, `name`, `email`, and
 `department`.
 
+#### Interactions
+
+| Method | Endpoint                       | Access         | Body                                     |
+| ------ | ------------------------------ | -------------- | ---------------------------------------- |
+| GET    | `/api/leads/:id/interactions`  | `leads:read`   | none                                     |
+| POST   | `/api/leads/:id/interactions`  | `leads:update` | `type`, `description`, `occurredAt`      |
+
+Interactions are append-only: no edit or delete endpoint is provided. Both
+endpoints require lead visibility under the same scope as `GET /api/leads/:id`;
+a lead outside the caller's scope returns `404 LEAD_NOT_FOUND`. `POST` requires
+a CSRF header and sets `authorId` to the authenticated caller — `authorId` and
+`followUpId` are not accepted in the body.
+
+`type` is one of `CALL`, `MEETING`, `FOLLOW_UP`, or `NOTE`. `description` is
+trimmed and limited to 1–5000 characters. `occurredAt` is a required ISO 8601
+timestamp with an explicit timezone offset and is stored in UTC.
+
+Each interaction is returned as:
+
+```json
+{
+  "id": "cm...",
+  "type": "CALL",
+  "description": "Discussed renewal terms with the procurement team.",
+  "occurredAt": "2026-12-29T10:30:00.000Z",
+  "createdAt": "2026-12-29T10:35:00.000Z",
+  "author": { "id": "cm...", "name": "Jane Doe", "email": "jane@example.com" }
+}
+```
+
+`GET` returns `{ interactions, hasMore }`, ordered newest first by `occurredAt`
+then `id`, with the same `page` and `limit` bounds as other list endpoints
+(defaults `1` and `20`). `POST` returns `201` with `{ interaction }`. Only the
+known fields above are returned; unrelated user data is not exposed.
+
+| Status | Code               | Meaning                                                     |
+| ------ | ------------------ | ----------------------------------------------------------- |
+| 401    | `UNAUTHENTICATED`  | Missing or invalid session                                  |
+| 403    | `FORBIDDEN`        | Caller lacks `leads:read`/`leads:update`, or CSRF is missing |
+| 404    | `LEAD_NOT_FOUND`   | Lead does not exist or is outside caller scope              |
+| 422    | `VALIDATION_ERROR` | Invalid body, query, or route parameters                    |
+
 #### Duplicate handling
 
 Creating or updating a lead to match an existing lead's normalized email and
