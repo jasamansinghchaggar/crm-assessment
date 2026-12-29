@@ -1,5 +1,9 @@
 import { Router } from "express"
 import {
+  createInteractionHandler,
+  listInteractionsHandler,
+} from "@/controllers/interaction.controller.js"
+import {
   assignLeadHandler,
   changeLeadStageHandler,
   createLeadHandler,
@@ -12,6 +16,10 @@ import { authenticate } from "@/middleware/authenticate.js"
 import { authorize } from "@/middleware/authorize.js"
 import { csrfProtection } from "@/middleware/csrf.js"
 import { validate } from "@/middleware/validate.js"
+import {
+  createInteractionSchema,
+  listInteractionsSchema,
+} from "@/validators/interaction.validator.js"
 import {
   assignLeadSchema,
   changeLeadStageSchema,
@@ -80,6 +88,23 @@ router.patch(
   authorize("leads:update"),
   validate({ params: leadIdSchema, body: changeLeadStageSchema }),
   changeLeadStageHandler
+)
+
+router.get(
+  "/:id/interactions",
+  authenticate,
+  authorize("leads:read"),
+  validate({ params: leadIdSchema, query: listInteractionsSchema }),
+  listInteractionsHandler
+)
+
+router.post(
+  "/:id/interactions",
+  authenticate,
+  csrfProtection,
+  authorize("leads:update"),
+  validate({ params: leadIdSchema, body: createInteractionSchema }),
+  createInteractionHandler
 )
 
 export default router

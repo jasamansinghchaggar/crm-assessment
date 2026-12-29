@@ -23,6 +23,8 @@ export const LEAD_SOURCES = [
   "OTHER",
 ]
 
+export const INTERACTION_TYPES = ["CALL", "MEETING", "FOLLOW_UP", "NOTE"]
+
 export const LEAD_SORT_FIELDS = [
   "createdAt",
   "updatedAt",
