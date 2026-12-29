@@ -98,7 +98,9 @@ function SummaryCard({
         </h2>
         <CardDescription>{description}</CardDescription>
         {cardAction ? (
-          <CardAction>{cardAction}</CardAction>
+          <CardAction className="col-span-full col-start-1 row-span-1 row-start-3 justify-self-stretch xl:col-span-1 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:justify-self-end">
+            {cardAction}
+          </CardAction>
         ) : (
           link && (
             <CardAction>
@@ -170,9 +172,9 @@ function ConversionCard({
       title="Conversion"
       description="Closed-lead conversion for the reporting period you choose."
       cardAction={
-        <div className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-col gap-1.5 xl:items-end">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <Field orientation="vertical" className="w-48">
+            <Field orientation="vertical" className="w-full sm:w-48">
               <FieldLabel htmlFor="conversion-from" className="text-xs">
                 From (IST)
               </FieldLabel>
@@ -182,7 +184,7 @@ function ConversionCard({
                 onChange={onFromChange}
               />
             </Field>
-            <Field orientation="vertical" className="w-48">
+            <Field orientation="vertical" className="w-full sm:w-48">
               <FieldLabel htmlFor="conversion-to" className="text-xs">
                 To (IST)
               </FieldLabel>
@@ -370,7 +372,7 @@ function PerformanceCard({ report, own, period }) {
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No open leads or closed outcomes in scope for this report.</p>
         ) : (
-          <div className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+          <div className="overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:min-w-max"
             role="region" aria-label="Performance table" tabIndex={0}>
             <Table aria-label="Performance by current assignee" className="tabular-nums">
               <TableHeader>
