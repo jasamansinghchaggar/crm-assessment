@@ -80,12 +80,13 @@ function SummaryCard({
   action,
   metric,
   cardAction,
+  compact = false,
   children,
 }) {
   const Icon = CardIcon ?? link?.icon
 
   return (
-    <Card className="justify-between">
+    <Card className={compact ? "min-w-0" : "col-span-full min-w-0 justify-between"}>
       <CardHeader>
         <h2 className="flex items-center gap-2 text-lg font-medium">
           {Icon && (
@@ -114,8 +115,14 @@ function SummaryCard({
           )
         )}
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8">
-        {metric && <div className="shrink-0 sm:w-32">{metric}</div>}
+      <CardContent
+        className={
+          compact
+            ? "flex flex-col gap-4 border-t pt-4"
+            : "flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8"
+        }
+      >
+        {metric && <div className={compact ? undefined : "shrink-0 sm:w-32"}>{metric}</div>}
         {children}
       </CardContent>
     </Card>
@@ -562,6 +569,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="team"
+        compact
         link={teamLink}
         title="Team directory"
         description="People in your CRM workspace."
@@ -587,6 +595,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="invitations"
+        compact
         link={invitationsLink}
         title="Invitations"
         description="Track invitations sent to new teammates."
@@ -613,6 +622,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="departments"
+        compact
         link={departmentsLink}
         title="Departments"
         description="See how your workspace is organized."
@@ -632,14 +642,16 @@ export function DashboardOverview({ links, onSessionEnded }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
       {error && (
         <Alert variant="destructive">
           <AlertTitle>{error}</AlertTitle>
         </Alert>
       )}
       {cards.length > 0 ? (
-        <div className="grid gap-4">{cards}</div>
+        <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
+          {cards}
+        </div>
       ) : (
         !error && (
           <p className="text-sm text-muted-foreground">
