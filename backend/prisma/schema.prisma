@@ -37,6 +37,13 @@ enum LeadSource {
   OTHER
 }
 
+enum InteractionType {
+  CALL
+  MEETING
+  FOLLOW_UP
+  NOTE
+}
+
 model Department {
   id          String   @id @default(cuid())
   name        String   @unique
@@ -77,6 +84,7 @@ model User {
   leadAssignmentsMade LeadAssignmentHistory[]  @relation("AssignmentActor")
   leadStageChanges    LeadStageHistory[]       @relation("StageChangedBy")
   followups           FollowUp[]
+  interactions        Interaction[]
 
   @@index([roleId])
   @@index([departmentId])
@@ -227,6 +235,7 @@ model Lead {
   assignmentHistory LeadAssignmentHistory[]
   stageHistory      LeadStageHistory[]
   followups         FollowUp[]
+  interactions      Interaction[]
 
   @@index([stage])
   @@index([assignedToId])
@@ -238,20 +247,44 @@ model Lead {
 }
 
 model FollowUp {
-  id                String    @id @default(cuid())
+  id                String        @id @default(cuid())
   title             String
   dueAt             DateTime
   completedAt       DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
   leadId            String
-  lead              Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead              Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
   responsibleUserId String
-  responsibleUser   User      @relation(fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  responsibleUser   User          @relation(fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  interactions      Interaction[]
 
   @@index([completedAt, dueAt])
   @@index([leadId, dueAt])
   @@index([responsibleUserId, completedAt, dueAt])
+}
+
+model Interaction {
+  id          String          @id @default(cuid())
+  type        InteractionType
+  description String
+  occurredAt  DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  followUpId String?
+  followUp   FollowUp? @relation(fields: [followUpId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, occurredAt])
+  @@index([leadId, createdAt])
+  @@index([authorId])
+  @@index([followUpId])
 }
 
 model LeadAssignmentHistory {
