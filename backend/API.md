@@ -293,10 +293,10 @@ rather than reassigning or deleting users.
 Reporting fields in `data.summary`:
 
 - `pipelineValue` (requires `leads:read`): `{ total, leadCount, missingValueCount, byStage }`. Each open stage has `{ value, leadCount, missingValueCount }`. This is a current snapshot independent of the requested period.
-- `performance` (requires `leads:read` and `reports:read`): `{ scope, overall, representatives }`, where `scope` is the viewer's lead scope. Each representative row has `assigneeId`, `assigneeName`, and the same metrics as `overall`: `won`, `lost`, `rate`, `closedValue`, and `openPipelineValue`. `overall` also includes `closedByStage` (`WON` and `LOST`, each with `count` and `value`). The pipeline stage breakdown is in `pipelineValue`.
+- `performance` (requires `leads:read` and `reports:read`): `{ scope, overall, representatives }`, where `scope` is `OWN`, `DEPARTMENT`, or `ORGANIZATION`. Both `overall` and each representative row include `won`, `lost`, `rate`, `closedValue`, `openPipelineValue`, and `closedByStage` (`WON` and `LOST`, each with `count` and `value`). Representative rows additionally include `assigneeId` and `assigneeName`. Rows appear for current open leads and for leads closed within the requested window; `representatives` is empty when there are none.
 - `ownPerformance` (for sales representatives with `leads:read`): same metrics as a representative row, for the signed-in representative's own leads.
 
-Values are decimal strings with two fractional digits. Missing values add zero to sums. Closed value sums both Won and Lost lead values within the same IST period as conversion; the rate is null when no leads closed. Attribution uses the **current** assignee, so reassignment can change past-period results. A null `assigneeId` means unassigned. All aggregates use existing lead visibility.
+Values are decimal strings with two fractional digits; the dashboard displays them in INR. Missing values add zero to sums. Pipeline value sums New through Negotiation and excludes Won and Lost. Closed value sums both Won and Lost lead values within the same IST period as conversion; the rate is null when no leads closed. Attribution uses the **current** assignee, so reassignment can change past-period results. A null `assigneeId` means unassigned. All aggregates use existing lead visibility.
 
 `GET /api/dashboard/summary` returns `data: { summary }`. The summary contains
 only the sections the caller may access: `leads` (`{ total, byStatus }`) for
@@ -400,7 +400,7 @@ permissions:
 | Role            | Visible leads                                                                     |
 | --------------- | --------------------------------------------------------------------------------- |
 | `ADMIN`         | All leads                                                                         |
-| `SALES_MANAGER` | Leads assigned to active users in the manager's department, plus unassigned leads |
+| `SALES_MANAGER` | Leads assigned to non-deleted users in the manager's department, plus unassigned leads |
 | `SALES_REP`     | Only leads assigned to themselves                                                 |
 | `VIEWER`        | All leads, read-only                                                              |
 
@@ -551,6 +551,9 @@ Each record includes `id`, `title`, `lead: { id, contactName }`,
 `updatedAt`, and `status`. Writes return `{ followup }` (201 for create, 200
 otherwise). Completion is idempotent and records a single completion timestamp.
 Completed records remain in history and cannot be rescheduled.
+Due-state reminders appear in the application through the follow-up list and
+dashboard snapshot. There is no scheduled email or push reminder, cancellation,
+or automatic creation of a lead interaction at completion.
 
 Invalid input returns `422 VALIDATION_ERROR`; inaccessible or missing scoped
 records return `404`; an ineligible assignee returns
@@ -577,6 +580,6 @@ isolated PostgreSQL database:
 TEST_DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/crm_test?schema=public" npm test
 ```
 
-`TEST_DATABASE_URL` must also be present in `.env.local` (or the environment
-when `NODE_ENV=test`). Tests apply migrations to that database and truncate it
-between files, so it must never point at development or production data.
+Set `TEST_DATABASE_URL` in the environment as shown above or in `backend/.env.local`.
+Tests apply migrations to that database and truncate test records, so it must
+never point at development or production data.
