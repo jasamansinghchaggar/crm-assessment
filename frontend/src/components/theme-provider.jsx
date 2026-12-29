@@ -157,7 +157,8 @@ export function ThemeProvider({
 
       setThemeState((currentTheme) => {
         const resolvedTheme = resolveTheme(currentTheme)
-        const nextTheme = DARK_THEMES.has(resolvedTheme) ? "light" : "dark"
+        const currentIndex = THEMES.findIndex(({ value }) => value === resolvedTheme)
+        const nextTheme = THEMES[(currentIndex + 1) % THEMES.length].value
 
         localStorage.setItem(storageKey, nextTheme)
         return nextTheme

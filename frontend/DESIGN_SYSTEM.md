@@ -312,4 +312,4 @@ The following are acceptance targets, not claims of completed accessibility test
 - The picker uses an accessible select trigger (`aria-label="Color theme"`) and labeled options with color swatches.
 - The selected theme is stored in local storage key `theme`.
 - Backward compatibility: a previously stored `system` value is still resolved to light/dark.
-- Keyboard shortcut: pressing `d` (outside editable targets/modifiers) toggles between base light and dark themes.
+- Keyboard shortcut: pressing `d` (outside editable targets/modifiers) cycles through Light → Dark → Lavender → Aubergine → Light.
