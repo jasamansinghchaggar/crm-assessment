@@ -34,10 +34,19 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   loadDashboardFollowUps,
   loadDashboardSummary,
 } from "@/features/dashboard/dashboard-api"
 import { MonthPicker } from "@/features/dashboard/month-picker"
+import { LeadAmount } from "@/features/leads/lead-amount"
 import { formatDateTime } from "@/features/leads/lead-display"
 import { TeamListState } from "@/features/team/team-list-controls"
 import { useTeamData } from "@/features/team/use-team-data"
@@ -295,6 +304,107 @@ function FollowUpSnapshotCard({ link, onSessionEnded }) {
   )
 }
 
+function PipelineValueCard({ pipeline }) {
+  return (
+    <SummaryCard
+      title="Current pipeline value"
+      description="Open leads in your scope, independent of the reporting period."
+    >
+      <div className="min-w-0 flex-1 space-y-3">
+        <Metric label="Total open value" value={<LeadAmount value={pipeline.total} />} />
+        {pipeline.leadCount === 0 ? (
+          <p className="text-sm text-muted-foreground">No open leads in scope.</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {pipeline.missingValueCount} of {pipeline.leadCount} open leads have no value.
+            </p>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {Object.entries(pipeline.byStage).map(([stage, metrics]) => (
+                <div key={stage} className="rounded-lg bg-muted/50 p-3">
+                  <dt className="text-sm text-muted-foreground">{STATUS_LABELS[stage]}</dt>
+                  <dd className="break-all font-medium tabular-nums"><LeadAmount value={metrics.value} /></dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </div>
+    </SummaryCard>
+  )
+}
+
+function PerformanceMetrics({ metrics }) {
+  return (
+    <>
+      <TableCell>{metrics.won}</TableCell>
+      <TableCell>{metrics.lost}</TableCell>
+      <TableCell>{metrics.rate === null ? "—" : `${Math.round(metrics.rate * 100)}%`}</TableCell>
+      <TableCell><LeadAmount value={metrics.closedValue} /></TableCell>
+      <TableCell><LeadAmount value={metrics.openPipelineValue} /></TableCell>
+    </>
+  )
+}
+
+function PerformanceCard({ report, own, period }) {
+  const overall = report?.overall
+  const rows = report?.representatives ?? [own]
+  const scopeLabel = {
+    ORGANIZATION: "Organization scope",
+    DEPARTMENT: "Department scope",
+    OWN: "Own lead scope",
+  }[report?.scope] ?? "Your assigned leads"
+
+  return (
+    <SummaryCard
+      title={report ? "Business and representative performance" : "Your performance"}
+      description={`${scopeLabel} · ${period}. Closed outcomes use the current assignee; open value is a current snapshot.`}
+    >
+      <div className="min-w-0 flex-1 space-y-3">
+        {overall && (
+          <p className="text-sm text-muted-foreground">
+            Closed value by outcome: Won <LeadAmount value={overall.closedByStage.WON.value} />
+            {" · "}Lost <LeadAmount value={overall.closedByStage.LOST.value} />
+          </p>
+        )}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No open leads or closed outcomes in scope for this report.</p>
+        ) : (
+          <div className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            role="region" aria-label="Performance table" tabIndex={0}>
+            <Table aria-label="Performance by current assignee" className="tabular-nums">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Current assignee</TableHead>
+                  <TableHead scope="col">Won</TableHead>
+                  <TableHead scope="col">Lost</TableHead>
+                  <TableHead scope="col">Conversion</TableHead>
+                  <TableHead scope="col">Closed value</TableHead>
+                  <TableHead scope="col">Current open value</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {overall && (
+                  <TableRow className="bg-muted/50 font-medium">
+                    <TableHead scope="row">Scope total</TableHead>
+                    <PerformanceMetrics metrics={overall} />
+                  </TableRow>
+                )}
+                {rows.map((row) => (
+                  <TableRow key={row.assigneeId ?? "unassigned"}>
+                    <TableHead scope="row">{report ? row.assigneeName ?? "Unassigned" : "You"}</TableHead>
+                    <PerformanceMetrics metrics={row} />
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+    </SummaryCard>
+  )
+}
+
 export function DashboardOverview({ links, onSessionEnded }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
@@ -405,6 +515,10 @@ export function DashboardOverview({ links, onSessionEnded }) {
     )
   }
 
+  if (summary?.pipelineValue) {
+    cards.push(<PipelineValueCard key="pipeline-value" pipeline={summary.pipelineValue} />)
+  }
+
   if (summary?.conversion) {
     cards.push(
       <ConversionCard
@@ -415,6 +529,17 @@ export function DashboardOverview({ links, onSessionEnded }) {
         refreshing={refreshing}
         onFromChange={handleFromChange}
         onToChange={handleToChange}
+      />
+    )
+  }
+
+  if (summary?.performance || summary?.ownPerformance) {
+    cards.push(
+      <PerformanceCard
+        key="performance"
+        report={summary.performance}
+        own={summary.ownPerformance}
+        period={summary.conversion.label}
       />
     )
   }

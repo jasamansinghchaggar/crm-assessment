@@ -38,12 +38,12 @@ import {
   PIPELINE_STAGES,
   formatDate,
   formatDateTime,
-  leadValue,
   sourceLabel,
   stageBadge,
   stageItems,
   userLabel,
 } from "@/features/leads/lead-display"
+import { LeadAmount } from "@/features/leads/lead-amount"
 import { useLeadData } from "@/features/leads/use-lead-data"
 
 const NONE = "none"
@@ -364,7 +364,7 @@ export function LeadDetail({
                 <Info label="Company" value={lead.company} />
                 <Info label="Job title" value={lead.jobTitle} />
                 <Info label="Source" value={sourceLabel(lead.source)} />
-                <Info label="Value" value={leadValue(lead.value)} />
+                <Info label="Value" value={<LeadAmount value={lead.value} />} />
                 <Info label="Assignee" value={userLabel(lead.assignedTo)} />
                 <Info
                   label="Created"

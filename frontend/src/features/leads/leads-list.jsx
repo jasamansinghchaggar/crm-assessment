@@ -39,13 +39,13 @@ import { LeadFormSheet } from "@/features/leads/lead-form"
 import {
   formatDate,
   leadSortItems,
-  leadValue,
   sourceItems,
   sourceLabel,
   stageBadge,
   stageItems,
   userLabel,
 } from "@/features/leads/lead-display"
+import { LeadAmount } from "@/features/leads/lead-amount"
 import { loadAssignees, loadLeads } from "@/features/leads/leads-api"
 import {
   LeadListState,
@@ -334,7 +334,7 @@ export function LeadsList({ home, permissions, onSessionEnded }) {
                           </Badge>
                         </TableCell>
                         <TableCell className="tabular-nums">
-                          {leadValue(lead.value)}
+                          <LeadAmount value={lead.value} />
                         </TableCell>
                         <TableCell>{userLabel(lead.assignedTo)}</TableCell>
                         <TableCell>{sourceLabel(lead.source)}</TableCell>

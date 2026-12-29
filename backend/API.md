@@ -290,6 +290,14 @@ rather than reassigning or deleting users.
 | ------ | --------------------------- | --------------- |
 | GET    | `/api/dashboard/summary`    | `dashboard:read` |
 
+Reporting fields in `data.summary`:
+
+- `pipelineValue` (requires `leads:read`): `{ total, leadCount, missingValueCount, byStage }`. Each open stage has `{ value, leadCount, missingValueCount }`. This is a current snapshot independent of the requested period.
+- `performance` (requires `leads:read` and `reports:read`): `{ scope, overall, representatives }`, where `scope` is the viewer's lead scope. Each representative row has `assigneeId`, `assigneeName`, and the same metrics as `overall`: `won`, `lost`, `rate`, `closedValue`, and `openPipelineValue`. `overall` also includes `closedByStage` (`WON` and `LOST`, each with `count` and `value`). The pipeline stage breakdown is in `pipelineValue`.
+- `ownPerformance` (for sales representatives with `leads:read`): same metrics as a representative row, for the signed-in representative's own leads.
+
+Values are decimal strings with two fractional digits. Missing values add zero to sums. Closed value sums both Won and Lost lead values within the same IST period as conversion; the rate is null when no leads closed. Attribution uses the **current** assignee, so reassignment can change past-period results. A null `assigneeId` means unassigned. All aggregates use existing lead visibility.
+
 `GET /api/dashboard/summary` returns `data: { summary }`. The summary contains
 only the sections the caller may access: `leads` (`{ total, byStatus }`) for
 `leads:read`, `team` for `users:read`, `invitations` for `users:invite`,

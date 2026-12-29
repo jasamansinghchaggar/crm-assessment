@@ -143,7 +143,9 @@ export const leadSortItems = [
   { label: "Stage", value: "stage" },
 ]
 
-const valueFormatter = new Intl.NumberFormat(undefined, {
+const valueFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
@@ -151,7 +153,7 @@ const valueFormatter = new Intl.NumberFormat(undefined, {
 export function leadValue(value) {
   if (value === null || value === undefined || value === "") return "—"
   const amount = Number(value)
-  return Number.isFinite(amount) ? valueFormatter.format(amount) : "—"
+  return Number.isFinite(amount) ? valueFormatter.format(value) : "—"
 }
 
 export function formatDate(value) {
