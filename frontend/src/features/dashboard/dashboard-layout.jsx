@@ -113,6 +113,7 @@ export function DashboardLayout({
   title,
   description,
   onSignOut,
+  demoRolePicker,
   children,
 }) {
   const heading = useRef(null)
@@ -140,6 +141,7 @@ export function DashboardLayout({
               <span className="text-sm font-medium">{dashboardLabel}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {demoRolePicker}
               <SignOutAction onSignOut={onSignOut} />
             </div>
           </header>

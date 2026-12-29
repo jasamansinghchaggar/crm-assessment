@@ -1,4 +1,11 @@
 import { Router } from "express"
+import { z } from "zod"
+import { env } from "@/config/env.js"
+import { SYSTEM_ROLES } from "@/constants/permissions.js"
+import {
+  startDemoHandler,
+  switchDemoRoleHandler,
+} from "@/controllers/demo.controller.js"
 import {
   changePasswordHandler,
   forgotPasswordHandler,
@@ -30,6 +37,17 @@ import {
 } from "@/controllers/session.controller.js"
 
 const router = Router()
+
+if (env.APP_ENV === "staging") {
+  router.post("/demo", authRateLimiter, startDemoHandler)
+  router.post(
+    "/demo/role",
+    authenticate,
+    csrfProtection,
+    validate({ body: z.strictObject({ role: z.enum(SYSTEM_ROLES) }) }),
+    switchDemoRoleHandler
+  )
+}
 
 router.post(
   "/login",

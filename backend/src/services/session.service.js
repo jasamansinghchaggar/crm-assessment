@@ -1,4 +1,5 @@
 import { prisma } from "@/config/prisma.js"
+import { env } from "@/config/env.js"
 import { REMEMBER_ME_SESSION_TTL_MS, SESSION_TTL_MS } from "@/constants/auth.js"
 import {
   isActiveUser,
@@ -15,26 +16,36 @@ function invalidRefreshToken() {
   })
 }
 
-export async function createSession({
-  userId,
-  rememberMe = false,
-  userAgent,
-  ipAddress,
-}) {
+export async function createSession(
+  {
+    userId,
+    rememberMe = false,
+    userAgent,
+    ipAddress,
+    isDemo = false,
+    expiresAt,
+  },
+  db = prisma
+) {
   const refreshToken = generateOpaqueToken()
   const ttl = rememberMe ? REMEMBER_ME_SESSION_TTL_MS : SESSION_TTL_MS
 
-  const session = await prisma.session.create({
+  const session = await db.session.create({
     data: {
       userId,
       refreshTokenHash: hashToken(refreshToken),
       userAgent,
       ipAddress,
-      expiresAt: new Date(Date.now() + ttl),
+      isDemo,
+      expiresAt: expiresAt ?? new Date(Date.now() + ttl),
     },
   })
 
   return { session, refreshToken }
+}
+
+export function sessionUser(user, session) {
+  return { ...sanitizeUser(user), ...(session.isDemo && { isDemo: true }) }
 }
 
 export async function rotateSession(refreshToken) {
@@ -47,6 +58,7 @@ export async function rotateSession(refreshToken) {
 
   if (
     !session ||
+    (session.isDemo && env.APP_ENV !== "staging") ||
     session.revokedAt ||
     session.expiresAt <= new Date() ||
     !isActiveUser(session.user)
@@ -74,7 +86,7 @@ export async function rotateSession(refreshToken) {
   return {
     session,
     refreshToken: nextRefreshToken,
-    user: sanitizeUser(session.user),
+    user: sessionUser(session.user, session),
   }
 }
 

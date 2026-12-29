@@ -35,6 +35,11 @@ beforeEach(() => resetRateLimits())
 
 after(() => closeDatabase())
 
+it("does not mount demo authentication outside staging", async () => {
+  await api().post("/api/auth/demo").set("origin", env.FRONTEND_ORIGIN).expect(404)
+  await api().post("/api/auth/demo/role").expect(404)
+})
+
 describe("login", () => {
   it("logs in an active user and stores a hashed refresh token", async () => {
     const user = await createUser({ password: PASSWORD })

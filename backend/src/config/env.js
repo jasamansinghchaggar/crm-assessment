@@ -33,6 +33,7 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(8000),
 
     DATABASE_URL: z.url(),
+    APP_ENV: z.enum(["standard", "staging"]).default("standard"),
 
     JWT_SECRET: z
       .string()
@@ -75,6 +76,19 @@ const envSchema = z
       })
     }
 
+    if (value.APP_ENV === "staging" && value.NODE_ENV !== "test") {
+      const database = URL.canParse(value.DATABASE_URL)
+        ? new URL(value.DATABASE_URL).pathname
+        : null
+      if (database !== "/crm_demo") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "Staging must use the crm_demo database",
+        })
+      }
+    }
+
     if (value.NODE_ENV !== "production") return
 
     for (const key of ["FRONTEND_ORIGIN", "APP_URL"]) {
@@ -87,7 +101,7 @@ const envSchema = z
       }
     }
 
-    if (!value.RESEND_API_KEY) {
+    if (value.APP_ENV !== "staging" && !value.RESEND_API_KEY) {
       ctx.addIssue({
         code: "custom",
         path: ["RESEND_API_KEY"],

@@ -75,6 +75,21 @@ Validation failures use HTTP 422 and include field-level details:
 
 ### Authentication
 
+#### Staging demo
+
+On staging with `crm_demo`, `POST /api/auth/demo` starts a demo session as the
+Sales Representative. It takes no body and requires the configured staging
+`Origin`. Use it only on an access-protected staging deployment.
+
+`POST /api/auth/demo/role` accepts `{ "role": "ADMIN" }`, or `SALES_MANAGER`,
+`SALES_REP`, or `VIEWER`. It requires an authenticated demo session and CSRF
+header. It revokes the current session, issues replacement cookies, and
+returns `data: { user }` under the chosen role. The replacement retains the
+original expiry. Both endpoints and `/auth/me` and `/auth/refresh` return
+`user.isDemo: true` for demo sessions only. A normal session gets `403` when
+attempting a switch; invalid roles get `422`. Both demo routes are absent
+outside staging (`404`). Staging does not send emails.
+
 | Method | Endpoint                    | Access            | Body                                                    |
 | ------ | --------------------------- | ----------------- | ------------------------------------------------------- |
 | POST   | `/api/auth/login`           | Public            | `email`, `password`, `rememberMe`                       |

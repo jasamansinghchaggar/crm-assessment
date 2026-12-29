@@ -11,7 +11,7 @@ const descriptions = new Map([
   ["passwordReset", "Your password was reset. Sign in with your new password."],
 ])
 
-export function LoginPage({ onSignIn, restoreError }) {
+export function LoginPage({ onSignIn, onStartDemo, restoreError }) {
   const { state } = useLocation()
   const description =
     descriptions.get(state?.authNotice) ??
@@ -19,7 +19,7 @@ export function LoginPage({ onSignIn, restoreError }) {
 
   return (
     <PageCard title="Sign in" description={description}>
-      <LoginForm onSignIn={onSignIn} restoreError={restoreError} />
+      <LoginForm onSignIn={onSignIn} onStartDemo={onStartDemo} restoreError={restoreError} />
     </PageCard>
   )
 }
