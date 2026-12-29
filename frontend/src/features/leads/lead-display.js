@@ -8,6 +8,24 @@ export const PIPELINE_STAGES = [
   "LOST",
 ]
 
+export const INTERACTION_TYPES = ["CALL", "MEETING", "FOLLOW_UP", "NOTE"]
+
+const INTERACTION_LABELS = {
+  CALL: "Call",
+  MEETING: "Meeting",
+  FOLLOW_UP: "Follow-up",
+  NOTE: "Note",
+}
+
+export function interactionLabel(type) {
+  return INTERACTION_LABELS[type] ?? type ?? "Unknown"
+}
+
+export const interactionItems = INTERACTION_TYPES.map((type) => ({
+  label: interactionLabel(type),
+  value: type,
+}))
+
 export const LEAD_SOURCES = [
   "WEBSITE",
   "REFERRAL",

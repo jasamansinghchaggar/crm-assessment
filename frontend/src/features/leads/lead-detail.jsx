@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { AuthFormError } from "@/features/auth/auth-form-fields"
 import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadFormSheet } from "@/features/leads/lead-form"
+import { InteractionTimeline } from "@/features/leads/interaction-timeline"
 import {
   assignLead,
   changeLeadStage,
@@ -271,7 +272,13 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
   )
 }
 
-export function LeadDetail({ leadId, home, permissions, currentUserId, onSessionEnded }) {
+export function LeadDetail({
+  leadId,
+  home,
+  permissions,
+  currentUserId,
+  onSessionEnded,
+}) {
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(false)
 
@@ -413,6 +420,13 @@ export function LeadDetail({ leadId, home, permissions, currentUserId, onSession
               onSessionEnded={onSessionEnded}
             />
           )}
+
+          <InteractionTimeline
+            key={`${lead.id}:interactions`}
+            leadId={lead.id}
+            permissions={permissions}
+            onSessionEnded={onSessionEnded}
+          />
 
           <Card>
             <CardHeader>
