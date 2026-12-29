@@ -9,7 +9,7 @@ export function LeadAmount({ value }) {
   return (
     <span>
       {amount.slice(0, decimalIndex)}
-      <span className="text-[0.75em]">{amount.slice(decimalIndex)}</span>
+      <span className="text-[0.7em] font-light">{amount.slice(decimalIndex)}</span>
     </span>
   )
 }
