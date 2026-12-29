@@ -332,10 +332,10 @@ function LeadFormContent({
           <AuthField
             {...register("value")}
             id="lead-value"
-            label="Value"
+            label="Value (₹)"
             inputMode="decimal"
             autoComplete="off"
-            description="Deal amount in your currency, for example 12500.50."
+            description="Enter the deal amount in rupees, for example 12500.50."
             error={errors.value}
           />
           <Field data-invalid={!!errors.notes}>

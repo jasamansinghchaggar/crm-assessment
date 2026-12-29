@@ -71,6 +71,22 @@ export function signIn(credentials) {
   })
 }
 
+export function startDemo() {
+  return withSessionLock(async () => {
+    const { user } = await request("auth/demo", { method: "POST" })
+    return user
+  })
+}
+
+export async function switchDemoRole(role) {
+  const { user } = await authenticatedRequest("auth/demo/role", {
+    method: "POST",
+    body: { role },
+    csrf: true,
+  })
+  return user
+}
+
 export function restoreSession() {
   // Share the whole restore operation, including React Strict Mode's second mount.
   restoringSession ??= withSessionLock(async () => {

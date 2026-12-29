@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react"
 
-import { resetPassword, restoreSession, signIn, signOut } from "@/lib/auth"
+import {
+  resetPassword,
+  restoreSession,
+  signIn,
+  signOut,
+  startDemo,
+  switchDemoRole,
+} from "@/lib/auth"
 
 export function useAuthSession() {
   const [session, setSession] = useState({
@@ -47,6 +54,21 @@ export function useAuthSession() {
     setSession({ loading: false, user, error: "" })
   }
 
+  async function handleStartDemo() {
+    const user = await startDemo()
+    setSession({ loading: false, user, error: "" })
+  }
+
+  async function handleSwitchDemoRole(role) {
+    try {
+      const user = await switchDemoRole(role)
+      setSession({ loading: false, user, error: "" })
+    } catch (error) {
+      if (error.status === 401) clearSession()
+      throw error
+    }
+  }
+
   async function handleSignOut() {
     await signOut()
     clearSession()
@@ -60,6 +82,8 @@ export function useAuthSession() {
   return {
     ...session,
     signIn: handleSignIn,
+    startDemo: handleStartDemo,
+    switchDemoRole: handleSwitchDemoRole,
     signOut: handleSignOut,
     resetPassword: handlePasswordReset,
     clearSession,

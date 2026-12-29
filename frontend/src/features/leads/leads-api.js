@@ -86,3 +86,34 @@ export function changeLeadStage(id, stage) {
     csrf: true,
   })
 }
+
+const interactionQuerySchema = z.strictObject({
+  id: z.string().min(1),
+  page: z.number().int().min(1).max(1_000_000).default(1),
+  limit: z.number().int().min(1).max(100).default(20),
+})
+
+export function loadInteractions(signal, input) {
+  const result = interactionQuerySchema.safeParse(input ?? {})
+  if (!result.success) {
+    const issue = result.error.issues[0]
+    throw new Error(
+      issue.path.length
+        ? `Invalid interaction query: ${issue.path.join(".")}.`
+        : issue.message
+    )
+  }
+  const { id, page, limit } = result.data
+  return authenticatedRequest(
+    `leads/${encodeURIComponent(id)}/interactions?page=${page}&limit=${limit}`,
+    { signal }
+  )
+}
+
+export function createInteraction(id, values) {
+  return authenticatedRequest(`leads/${encodeURIComponent(id)}/interactions`, {
+    method: "POST",
+    body: values,
+    csrf: true,
+  })
+}

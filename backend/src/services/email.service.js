@@ -11,6 +11,8 @@ function appLink(path, token) {
 }
 
 async function sendEmail({ to, subject, html, text }) {
+  if (env.APP_ENV === "staging") return
+
   if (!resend) {
     throw new AppError("Email delivery is not configured", {
       status: 503,

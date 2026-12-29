@@ -1,10 +1,8 @@
 import { ACCESS_COOKIE } from "@/constants/auth.js"
 import { prisma } from "@/config/prisma.js"
-import {
-  findUserWithAccess,
-  isActiveUser,
-  sanitizeUser,
-} from "@/services/user.service.js"
+import { env } from "@/config/env.js"
+import { sessionUser } from "@/services/session.service.js"
+import { findUserWithAccess, isActiveUser } from "@/services/user.service.js"
 import { AppError } from "@/utils/app-error.js"
 import { verifyAccessToken } from "@/utils/token.js"
 
@@ -30,6 +28,7 @@ export async function authenticate(req, _res, next) {
 
   if (
     !session ||
+    (session.isDemo && env.APP_ENV !== "staging") ||
     session.userId !== payload.sub ||
     session.revokedAt ||
     session.expiresAt <= new Date()
@@ -41,7 +40,7 @@ export async function authenticate(req, _res, next) {
 
   if (!isActiveUser(user)) throw unauthenticated()
 
-  req.auth = { user: sanitizeUser(user), session }
+  req.auth = { user: sessionUser(user, session), session }
 
   next()
 }

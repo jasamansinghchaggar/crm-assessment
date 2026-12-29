@@ -13,6 +13,7 @@ import { matchPath, Navigate, useLocation } from "react-router"
 
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
+import { DemoRolePicker } from "@/features/dashboard/demo-role-picker"
 import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadDetail } from "@/features/leads/lead-detail"
 import { LeadsList } from "@/features/leads/leads-list"
@@ -32,10 +33,15 @@ export default function DashboardRoute({
   onSignOut,
   onSessionEnded,
   onUserUpdated,
+  onSwitchDemoRole,
 }) {
   const { pathname } = useLocation()
 
   if (!user) return <Navigate to="/login" replace />
+
+  const demoRolePicker = user.isDemo && (
+    <DemoRolePicker role={user.role.systemKey} onSwitch={onSwitchDemoRole} />
+  )
 
   const home = dashboard?.path ?? "/dashboard"
   const permissions = user.permissions ?? []
@@ -151,6 +157,7 @@ export default function DashboardRoute({
         title="Lead details"
         description="Review contact details, stage, assignment and history."
         onSignOut={onSignOut}
+        demoRolePicker={demoRolePicker}
       >
         <LeadDetail
           leadId={detailMatch.params.leadId}
@@ -187,6 +194,7 @@ export default function DashboardRoute({
       title={title}
       description={description}
       onSignOut={onSignOut}
+      demoRolePicker={demoRolePicker}
     >
       {Component ? (
         <Component

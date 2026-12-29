@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { IconAlertCircle } from "@tabler/icons-react"
 import { Controller, useForm } from "react-hook-form"
+import { useState } from "react"
 import { Link } from "react-router"
 import { z } from "zod"
 
@@ -25,7 +26,8 @@ const loginSchema = z.object({
   rememberMe: z.boolean(),
 })
 
-export function LoginForm({ onSignIn, restoreError }) {
+export function LoginForm({ onSignIn, onStartDemo, restoreError }) {
+  const [startingDemo, setStartingDemo] = useState(false)
   const {
     control,
     register,
@@ -39,6 +41,8 @@ export function LoginForm({ onSignIn, restoreError }) {
   })
 
   async function submit(values) {
+    if (startingDemo) return
+
     try {
       await onSignIn(values)
     } catch (error) {
@@ -63,6 +67,17 @@ export function LoginForm({ onSignIn, restoreError }) {
             ? "Email or password is incorrect."
             : error.message,
       })
+    }
+  }
+
+  async function enterDemo() {
+    setStartingDemo(true)
+    try {
+      await onStartDemo()
+    } catch (error) {
+      setError("root", { message: error.message })
+    } finally {
+      setStartingDemo(false)
     }
   }
 
@@ -131,18 +146,31 @@ export function LoginForm({ onSignIn, restoreError }) {
           </div>
         </FieldGroup>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="flex-col gap-2">
         <Button
           type="submit"
           size="lg"
           className="w-full"
-          disabled={isSubmitting}
+          disabled={isSubmitting || startingDemo}
         >
           {isSubmitting && (
             <Spinner data-icon="inline-start" aria-hidden="true" />
           )}
           {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
+        {onStartDemo && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full"
+            disabled={isSubmitting || startingDemo}
+            onClick={enterDemo}
+          >
+            {startingDemo && <Spinner aria-hidden="true" />}
+            {startingDemo ? "Opening demo…" : "Try the demo"}
+          </Button>
+        )}
       </CardFooter>
     </form>
   )

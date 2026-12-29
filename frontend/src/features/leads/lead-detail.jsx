@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { AuthFormError } from "@/features/auth/auth-form-fields"
 import { FollowUpsPanel } from "@/features/follow-ups/follow-ups-panel"
 import { LeadFormSheet } from "@/features/leads/lead-form"
+import { InteractionTimeline } from "@/features/leads/interaction-timeline"
 import {
   assignLead,
   changeLeadStage,
@@ -37,12 +38,12 @@ import {
   PIPELINE_STAGES,
   formatDate,
   formatDateTime,
-  leadValue,
   sourceLabel,
   stageBadge,
   stageItems,
   userLabel,
 } from "@/features/leads/lead-display"
+import { LeadAmount } from "@/features/leads/lead-amount"
 import { useLeadData } from "@/features/leads/use-lead-data"
 
 const NONE = "none"
@@ -271,7 +272,13 @@ function AssignmentCard({ lead, onRefresh, onSessionEnded }) {
   )
 }
 
-export function LeadDetail({ leadId, home, permissions, currentUserId, onSessionEnded }) {
+export function LeadDetail({
+  leadId,
+  home,
+  permissions,
+  currentUserId,
+  onSessionEnded,
+}) {
   const [retry, setRetry] = useState(0)
   const [editing, setEditing] = useState(false)
 
@@ -357,7 +364,7 @@ export function LeadDetail({ leadId, home, permissions, currentUserId, onSession
                 <Info label="Company" value={lead.company} />
                 <Info label="Job title" value={lead.jobTitle} />
                 <Info label="Source" value={sourceLabel(lead.source)} />
-                <Info label="Value" value={leadValue(lead.value)} />
+                <Info label="Value" value={<LeadAmount value={lead.value} />} />
                 <Info label="Assignee" value={userLabel(lead.assignedTo)} />
                 <Info
                   label="Created"
@@ -413,6 +420,13 @@ export function LeadDetail({ leadId, home, permissions, currentUserId, onSession
               onSessionEnded={onSessionEnded}
             />
           )}
+
+          <InteractionTimeline
+            key={`${lead.id}:interactions`}
+            leadId={lead.id}
+            permissions={permissions}
+            onSessionEnded={onSessionEnded}
+          />
 
           <Card>
             <CardHeader>

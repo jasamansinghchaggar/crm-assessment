@@ -22,6 +22,8 @@ function App() {
     user,
     error,
     signIn,
+    startDemo,
+    switchDemoRole,
     signOut,
     resetPassword,
     clearSession,
@@ -58,7 +60,11 @@ function App() {
             user ? (
               <Navigate to={home} replace />
             ) : (
-              <LoginPage onSignIn={signIn} restoreError={error} />
+              <LoginPage
+                onSignIn={signIn}
+                onStartDemo={import.meta.env.VITE_APP_ENV === "staging" ? startDemo : undefined}
+                restoreError={error}
+              />
             )
           }
         />
@@ -83,11 +89,13 @@ function App() {
             }
           >
             <DashboardRoute
+              key={user?.id}
               user={user}
               dashboard={dashboard}
               onSignOut={signOut}
               onSessionEnded={clearSession}
               onUserUpdated={applyUser}
+              onSwitchDemoRole={switchDemoRole}
             />
           </Suspense>
         }
@@ -103,11 +111,13 @@ function App() {
             }
           >
             <DashboardRoute
+              key={user?.id}
               user={user}
               dashboard={dashboard}
               onSignOut={signOut}
               onSessionEnded={clearSession}
               onUserUpdated={applyUser}
+              onSwitchDemoRole={switchDemoRole}
             />
           </Suspense>
         }
@@ -123,11 +133,13 @@ function App() {
             }
           >
             <DashboardRoute
+              key={user?.id}
               user={user}
               dashboard={dashboard}
               onSignOut={signOut}
               onSessionEnded={clearSession}
               onUserUpdated={applyUser}
+              onSwitchDemoRole={switchDemoRole}
             />
           </Suspense>
         }

@@ -34,10 +34,19 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   loadDashboardFollowUps,
   loadDashboardSummary,
 } from "@/features/dashboard/dashboard-api"
 import { MonthPicker } from "@/features/dashboard/month-picker"
+import { LeadAmount } from "@/features/leads/lead-amount"
 import { formatDateTime } from "@/features/leads/lead-display"
 import { TeamListState } from "@/features/team/team-list-controls"
 import { useTeamData } from "@/features/team/use-team-data"
@@ -71,12 +80,13 @@ function SummaryCard({
   action,
   metric,
   cardAction,
+  compact = false,
   children,
 }) {
   const Icon = CardIcon ?? link?.icon
 
   return (
-    <Card className="justify-between">
+    <Card className={compact ? "min-w-0" : "col-span-full min-w-0 justify-between"}>
       <CardHeader>
         <h2 className="flex items-center gap-2 text-lg font-medium">
           {Icon && (
@@ -89,7 +99,9 @@ function SummaryCard({
         </h2>
         <CardDescription>{description}</CardDescription>
         {cardAction ? (
-          <CardAction>{cardAction}</CardAction>
+          <CardAction className="col-span-full col-start-1 row-span-1 row-start-3 justify-self-stretch xl:col-span-1 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:justify-self-end">
+            {cardAction}
+          </CardAction>
         ) : (
           link && (
             <CardAction>
@@ -103,8 +115,14 @@ function SummaryCard({
           )
         )}
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8">
-        {metric && <div className="shrink-0 sm:w-32">{metric}</div>}
+      <CardContent
+        className={
+          compact
+            ? "flex flex-col gap-4 border-t pt-4"
+            : "flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:gap-8"
+        }
+      >
+        {metric && <div className={compact ? undefined : "shrink-0 sm:w-32"}>{metric}</div>}
         {children}
       </CardContent>
     </Card>
@@ -161,9 +179,9 @@ function ConversionCard({
       title="Conversion"
       description="Closed-lead conversion for the reporting period you choose."
       cardAction={
-        <div className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-col gap-1.5 xl:items-end">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <Field orientation="vertical" className="w-48">
+            <Field orientation="vertical" className="w-full sm:w-48">
               <FieldLabel htmlFor="conversion-from" className="text-xs">
                 From (IST)
               </FieldLabel>
@@ -173,7 +191,7 @@ function ConversionCard({
                 onChange={onFromChange}
               />
             </Field>
-            <Field orientation="vertical" className="w-48">
+            <Field orientation="vertical" className="w-full sm:w-48">
               <FieldLabel htmlFor="conversion-to" className="text-xs">
                 To (IST)
               </FieldLabel>
@@ -295,6 +313,107 @@ function FollowUpSnapshotCard({ link, onSessionEnded }) {
   )
 }
 
+function PipelineValueCard({ pipeline }) {
+  return (
+    <SummaryCard
+      title="Current pipeline value"
+      description="Open leads in your scope, independent of the reporting period."
+    >
+      <div className="min-w-0 flex-1 space-y-3">
+        <Metric label="Total open value" value={<LeadAmount value={pipeline.total} />} />
+        {pipeline.leadCount === 0 ? (
+          <p className="text-sm text-muted-foreground">No open leads in scope.</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {pipeline.missingValueCount} of {pipeline.leadCount} open leads have no value.
+            </p>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {Object.entries(pipeline.byStage).map(([stage, metrics]) => (
+                <div key={stage} className="rounded-lg bg-muted/50 p-3">
+                  <dt className="text-sm text-muted-foreground">{STATUS_LABELS[stage]}</dt>
+                  <dd className="break-all font-medium tabular-nums"><LeadAmount value={metrics.value} /></dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </div>
+    </SummaryCard>
+  )
+}
+
+function PerformanceMetrics({ metrics }) {
+  return (
+    <>
+      <TableCell>{metrics.won}</TableCell>
+      <TableCell>{metrics.lost}</TableCell>
+      <TableCell>{metrics.rate === null ? "—" : `${Math.round(metrics.rate * 100)}%`}</TableCell>
+      <TableCell><LeadAmount value={metrics.closedValue} /></TableCell>
+      <TableCell><LeadAmount value={metrics.openPipelineValue} /></TableCell>
+    </>
+  )
+}
+
+function PerformanceCard({ report, own, period }) {
+  const overall = report?.overall
+  const rows = report?.representatives ?? [own]
+  const scopeLabel = {
+    ORGANIZATION: "Organization scope",
+    DEPARTMENT: "Department scope",
+    OWN: "Own lead scope",
+  }[report?.scope] ?? "Your assigned leads"
+
+  return (
+    <SummaryCard
+      title={report ? "Business and representative performance" : "Your performance"}
+      description={`${scopeLabel} · ${period}. Closed outcomes use the current assignee; open value is a current snapshot.`}
+    >
+      <div className="min-w-0 flex-1 space-y-3">
+        {overall && (
+          <p className="text-sm text-muted-foreground">
+            Closed value by outcome: Won <LeadAmount value={overall.closedByStage.WON.value} />
+            {" · "}Lost <LeadAmount value={overall.closedByStage.LOST.value} />
+          </p>
+        )}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No open leads or closed outcomes in scope for this report.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:min-w-max"
+            role="region" aria-label="Performance table" tabIndex={0}>
+            <Table aria-label="Performance by current assignee" className="tabular-nums">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Current assignee</TableHead>
+                  <TableHead scope="col">Won</TableHead>
+                  <TableHead scope="col">Lost</TableHead>
+                  <TableHead scope="col">Conversion</TableHead>
+                  <TableHead scope="col">Closed value</TableHead>
+                  <TableHead scope="col">Current open value</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {overall && (
+                  <TableRow className="bg-muted/50 font-medium">
+                    <TableHead scope="row">Scope total</TableHead>
+                    <PerformanceMetrics metrics={overall} />
+                  </TableRow>
+                )}
+                {rows.map((row) => (
+                  <TableRow key={row.assigneeId ?? "unassigned"}>
+                    <TableHead scope="row">{report ? row.assigneeName ?? "Unassigned" : "You"}</TableHead>
+                    <PerformanceMetrics metrics={row} />
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+    </SummaryCard>
+  )
+}
+
 export function DashboardOverview({ links, onSessionEnded }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
@@ -405,6 +524,10 @@ export function DashboardOverview({ links, onSessionEnded }) {
     )
   }
 
+  if (summary?.pipelineValue) {
+    cards.push(<PipelineValueCard key="pipeline-value" pipeline={summary.pipelineValue} />)
+  }
+
   if (summary?.conversion) {
     cards.push(
       <ConversionCard
@@ -415,6 +538,17 @@ export function DashboardOverview({ links, onSessionEnded }) {
         refreshing={refreshing}
         onFromChange={handleFromChange}
         onToChange={handleToChange}
+      />
+    )
+  }
+
+  if (summary?.performance || summary?.ownPerformance) {
+    cards.push(
+      <PerformanceCard
+        key="performance"
+        report={summary.performance}
+        own={summary.ownPerformance}
+        period={summary.conversion.label}
       />
     )
   }
@@ -435,6 +569,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="team"
+        compact
         link={teamLink}
         title="Team directory"
         description="People in your CRM workspace."
@@ -460,6 +595,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="invitations"
+        compact
         link={invitationsLink}
         title="Invitations"
         description="Track invitations sent to new teammates."
@@ -486,6 +622,7 @@ export function DashboardOverview({ links, onSessionEnded }) {
     cards.push(
       <SummaryCard
         key="departments"
+        compact
         link={departmentsLink}
         title="Departments"
         description="See how your workspace is organized."
@@ -505,14 +642,16 @@ export function DashboardOverview({ links, onSessionEnded }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
       {error && (
         <Alert variant="destructive">
           <AlertTitle>{error}</AlertTitle>
         </Alert>
       )}
       {cards.length > 0 ? (
-        <div className="grid gap-4">{cards}</div>
+        <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
+          {cards}
+        </div>
       ) : (
         !error && (
           <p className="text-sm text-muted-foreground">

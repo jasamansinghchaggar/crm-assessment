@@ -8,6 +8,24 @@ export const PIPELINE_STAGES = [
   "LOST",
 ]
 
+export const INTERACTION_TYPES = ["CALL", "MEETING", "FOLLOW_UP", "NOTE"]
+
+const INTERACTION_LABELS = {
+  CALL: "Call",
+  MEETING: "Meeting",
+  FOLLOW_UP: "Follow-up",
+  NOTE: "Note",
+}
+
+export function interactionLabel(type) {
+  return INTERACTION_LABELS[type] ?? type ?? "Unknown"
+}
+
+export const interactionItems = INTERACTION_TYPES.map((type) => ({
+  label: interactionLabel(type),
+  value: type,
+}))
+
 export const LEAD_SOURCES = [
   "WEBSITE",
   "REFERRAL",
@@ -125,7 +143,9 @@ export const leadSortItems = [
   { label: "Stage", value: "stage" },
 ]
 
-const valueFormatter = new Intl.NumberFormat(undefined, {
+const valueFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
@@ -133,7 +153,7 @@ const valueFormatter = new Intl.NumberFormat(undefined, {
 export function leadValue(value) {
   if (value === null || value === undefined || value === "") return "—"
   const amount = Number(value)
-  return Number.isFinite(amount) ? valueFormatter.format(amount) : "—"
+  return Number.isFinite(amount) ? valueFormatter.format(value) : "—"
 }
 
 export function formatDate(value) {

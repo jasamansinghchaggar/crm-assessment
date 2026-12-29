@@ -262,7 +262,12 @@ describe("dashboard summary", () => {
 
     assert.equal(res.status, 200)
     const { summary } = res.body.data
-    assert.deepEqual(Object.keys(summary).sort(), ["conversion", "leads"])
+    assert.deepEqual(Object.keys(summary).sort(), [
+      "conversion",
+      "leads",
+      "ownPerformance",
+      "pipelineValue",
+    ])
     assert.equal(summary.leads.total, 1)
     assert.equal(summary.leads.byStatus.NEW, 1)
     assert.equal(summary.conversion.closed, 0)
@@ -270,6 +275,79 @@ describe("dashboard summary", () => {
     assert.equal(summary.team, undefined)
     assert.equal(summary.invitations, undefined)
     assert.equal(summary.departments, undefined)
+  })
+})
+
+describe("dashboard reporting", () => {
+  it("reconciles decimal values and closed outcomes within scope after reassignment", async () => {
+    const department = await prisma.department.create({
+      data: { name: "Sales A" },
+    })
+    const admin = await makeUser("ADMIN")
+    const manager = await makeUser("SALES_MANAGER", {
+      departmentId: department.id,
+    })
+    const rep = await makeUser("SALES_REP", { departmentId: department.id })
+    const otherRep = await makeUser("SALES_REP")
+    const closedAt = new Date("2026-12-15T10:00:00.000Z")
+
+    const [, , , won] = await Promise.all([
+      createLeadRecord(admin.id, { assignedToId: rep.id, value: "0.10" }),
+      createLeadRecord(admin.id, { value: "0.20" }),
+      createLeadRecord(admin.id, { stage: "QUALIFIED" }),
+      createLeadRecord(admin.id, {
+        assignedToId: rep.id,
+        closedAt,
+        stage: "WON",
+        value: "42.15",
+      }),
+      createLeadRecord(admin.id, { closedAt, stage: "LOST", value: "5.00" }),
+      createLeadRecord(admin.id, {
+        assignedToId: otherRep.id,
+        value: "920.00",
+      }),
+    ])
+
+    const { client: managerClient } = await loginAs(manager)
+    const { client: repClient } = await loginAs(rep)
+    const url = "/api/dashboard/summary?period=2026-12"
+    const summary = (await managerClient.get(url).expect(200)).body.data.summary
+    assert.equal(summary.pipelineValue.total, "0.30")
+    assert.equal(summary.pipelineValue.missingValueCount, 1)
+    assert.equal(summary.pipelineValue.byStage.NEW.value, "0.30")
+    assert.equal(summary.performance.overall.closedValue, "47.15")
+    assert.equal(summary.performance.overall.rate, summary.conversion.rate)
+    assert.deepEqual(
+      summary.performance.representatives.map((row) => [
+        row.assigneeId,
+        row.closedValue,
+      ]),
+      [
+        [rep.id, "42.15"],
+        [null, "5.00"],
+      ]
+    )
+
+    const self = (await repClient.get(url).expect(200)).body.data.summary
+    assert.equal(self.ownPerformance.closedValue, "42.15")
+    assert.equal(self.ownPerformance.openPipelineValue, "0.10")
+    assert.equal(self.performance, undefined)
+
+    await prisma.lead.update({
+      where: { id: won.id },
+      data: { assignedToId: otherRep.id },
+    })
+    const refreshed = (await managerClient.get(url).expect(200)).body.data
+      .summary
+    assert.equal(refreshed.performance.overall.closedValue, "5.00")
+    assert.equal(refreshed.conversion.won, 0)
+    const january = (
+      await managerClient
+        .get("/api/dashboard/summary?period=2027-01")
+        .expect(200)
+    ).body.data.summary
+    assert.deepEqual(january.pipelineValue, refreshed.pipelineValue)
+    assert.equal(january.performance.overall.rate, null)
   })
 })
 
