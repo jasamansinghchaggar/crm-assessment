@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 
 const output = ".vercel/output"
 const api = `${output}/functions/api.func`
+const { regions } = JSON.parse(await readFile("vercel.json", "utf8"))
 
 execFileSync("npm", ["run", "build", "--prefix", "frontend"], {
   stdio: "inherit",
@@ -51,7 +52,7 @@ await writeFile(
     runtime: "nodejs24.x",
     handler: "src/vercel.js",
     launcherType: "Nodejs",
-    regions: ["sin1"],
+    regions,
   })
 )
 
