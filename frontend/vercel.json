@@ -13,11 +13,6 @@
       "destination": "https://api.crm.jasaman.xyz/api/:path*"
     },
     {
-      "source": "/api/:path*",
-      "has": [{ "type": "host", "value": "stagging.crm.jasaman.xyz" }],
-      "destination": "https://api.stagging.crm.jasaman.xyz/api/:path*"
-    },
-    {
       "source": "/((?!api(?:/|$)|assets(?:/|$)).*)",
       "destination": "/index.html"
     }

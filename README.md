@@ -14,13 +14,13 @@ A Customer Relationship Management and Lead Tracking System for managing leads, 
 - `frontend/` - Frontend application
 - `backend/` - Backend application
 
-## Project URLs
-- Production: https://crm.jasaman.xyz
-- Staging and demo: https://stagging.crm.jasaman.xyz
+## Project URL
+
+https://crm.jasaman.xyz
 
 ## Deployment
 
-- Vercel builds the Vite site from `frontend/` with `npm run build` and serves `dist/`. The frontend uses `VITE_API_URL=/api`. The rewrites in `frontend/vercel.json` forward each site's API requests to its matching Render service.
+- Vercel builds the Vite site from `frontend/` with `npm run build` and serves `dist/`. The frontend uses `VITE_API_URL=/api`, and `frontend/vercel.json` forwards API requests to `https://api.crm.jasaman.xyz`.
 - Render runs Express from `backend/`. Build with `npm ci --include=dev && npm run db:generate`, start with `NODE_ENV=production node --import ./src/config/register-alias.js src/server.js`, and use `/api/health` for the HTTP health check.
-- Production uses `main` and `api.crm.jasaman.xyz`; staging uses `dev` and `api.stagging.crm.jasaman.xyz`. Each Render service uses the matching frontend URL for `FRONTEND_ORIGIN` and `APP_URL` and its own PostgreSQL configuration. Staging also sets `APP_ENV=staging` on Render and `VITE_APP_ENV=staging` on Vercel.
-- Run `npm run db:deploy` from `backend/` against the intended database separately when a release includes migrations.
+- Production deploys from `main`. Set Render's `FRONTEND_ORIGIN` and `APP_URL` to `https://crm.jasaman.xyz`.
+- Run `npm run db:deploy` from `backend/` separately when a release includes migrations.
