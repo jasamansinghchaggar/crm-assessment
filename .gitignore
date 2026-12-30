@@ -24,7 +24,3 @@ coverage/
 # Logs
 *.log
 npm-debug.log*
-
-# Postman
-.postman/
-postman/
