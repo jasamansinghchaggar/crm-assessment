@@ -13,3 +13,7 @@ A Customer Relationship Management and Lead Tracking System for managing leads, 
 
 - `frontend/` - Frontend application
 - `backend/` - Backend application
+
+## Project URLs
+- Production: https://crm.jasaman.xyz
+- Stagging and Demo: https://stagging.crm.jasaman.xyz
