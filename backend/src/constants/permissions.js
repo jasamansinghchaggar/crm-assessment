@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   { name: "followups:update", description: "Reschedule and complete follow-ups" },
   { name: "reports:read", description: "View reports" },
   { name: "dashboard:read", description: "View the dashboard" },
+  { name: "chat:read", description: "Read conversations you participate in" },
+  { name: "chat:send", description: "Send messages in your conversations" },
 ]
 
 const ALL_PERMISSIONS = PERMISSIONS.map(({ name }) => name)
@@ -63,6 +65,8 @@ export const DEFAULT_ROLES = [
       "followups:update",
       "reports:read",
       "dashboard:read",
+      "chat:read",
+      "chat:send",
     ],
   },
   {
@@ -78,6 +82,8 @@ export const DEFAULT_ROLES = [
       "followups:create",
       "followups:update",
       "dashboard:read",
+      "chat:read",
+      "chat:send",
     ],
   },
   {

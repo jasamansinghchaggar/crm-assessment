@@ -269,6 +269,10 @@ Built-in roles (`ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`) are identified
 by `systemKey` and are immutable through the API. Only custom roles can be
 edited or deleted.
 
+The permission catalog includes `chat:read` and `chat:send`. The seed grants
+both to `ADMIN`, `SALES_MANAGER`, and `SALES_REP`. Run `npm run db:seed` on
+existing databases to add these permissions to the catalog and built-in roles.
+
 Delegation rules apply to writes: the actor cannot grant a permission they do
 not hold, cannot edit or delete a role whose current permissions exceed their
 own, and cannot edit or delete the role assigned to themselves. A role can only
