@@ -14,21 +14,26 @@ const adminSchema = z.object({
 })
 
 try {
-  const admin = adminSchema.parse(env)
+  const admin =
+    env.ADMIN_EMAIL || env.ADMIN_PASSWORD || env.ADMIN_NAME
+      ? adminSchema.parse(env)
+      : null
 
   await seedRolesAndPermissions()
 
-  const created = await seedInitialAdmin({
-    email: admin.ADMIN_EMAIL,
-    password: admin.ADMIN_PASSWORD,
-    name: admin.ADMIN_NAME,
-  })
+  if (admin) {
+    const created = await seedInitialAdmin({
+      email: admin.ADMIN_EMAIL,
+      password: admin.ADMIN_PASSWORD,
+      name: admin.ADMIN_NAME,
+    })
 
-  console.log(
-    created
-      ? `Initial administrator created for ${admin.ADMIN_EMAIL}.`
-      : "Initial administrator already exists, leaving it unchanged."
-  )
+    console.log(
+      created
+        ? `Initial administrator created for ${admin.ADMIN_EMAIL}.`
+        : "Initial administrator already exists, leaving it unchanged."
+    )
+  }
   console.log("Seed completed.")
 } catch (error) {
   console.error("Seed failed:", error.message)
