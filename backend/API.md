@@ -267,6 +267,21 @@ All routes require `chat:read`. Only participants can access a conversation, inc
 | 404    | `MESSAGE_NOT_FOUND`            | Message is not in that conversation                         |
 | 422    | `CHAT_PARTICIPANT_UNAVAILABLE` | Invitee is missing, inactive, deleted, or lacks `chat:read` |
 
+### Realtime chat
+
+Connect with a Socket.IO client using `/socket.io` on the backend host (local: `http://localhost:8000`; production: `https://api.crm.jasaman.xyz`). The handshake needs the `access_token` cookie, `chat:read`, and an `Origin` matching `FRONTEND_ORIGIN`. Use `withCredentials: true` in the browser.
+
+| Event                  | Payload                          | Who receives it                                                  |
+| ---------------------- | -------------------------------- | ---------------------------------------------------------------- |
+| `conversation:updated` | `{ conversationId }`             | Participants when a conversation is created or a message is sent |
+| `message:new`          | `{ message }`                    | Participants after a message is saved                            |
+| `message:read`         | `{ conversationId, lastReadAt }` | The reader's devices after marking a message read                |
+
+- Use the REST API for writes. Events are best-effort; refetch after connecting or reconnecting.
+- Handshake errors use `connect_error`. `error.data.code` is `UNAUTHENTICATED` for invalid credentials or `FORBIDDEN` without `chat:read`. An origin rejection is a transport error.
+- Logout, logout-all, explicit session revocation, and token or session expiry close the affected sockets. On expiry, refresh over HTTP before connecting again.
+- With the production HTTP rewrite, a host-only cookie issued through `crm.jasaman.xyz` is not sent to `api.crm.jasaman.xyz`. To use that direct socket URL, scope the auth cookies to `crm.jasaman.xyz` with `COOKIE_DOMAIN` and sign in again after the change.
+
 ## Running the tests
 
 From `backend/`, run the Node.js/Supertest suite against an isolated PostgreSQL database:

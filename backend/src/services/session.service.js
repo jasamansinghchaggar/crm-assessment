@@ -1,6 +1,7 @@
 import { prisma } from "@/config/prisma.js"
 import { env } from "@/config/env.js"
 import { REMEMBER_ME_SESSION_TTL_MS, SESSION_TTL_MS } from "@/constants/auth.js"
+import { disconnectSessionSockets } from "@/realtime/rooms.js"
 import {
   isActiveUser,
   sanitizeUser,
@@ -91,13 +92,15 @@ export async function rotateSession(refreshToken) {
 }
 
 export async function revokeSessionByRefreshToken(refreshToken) {
-  await prisma.session.updateMany({
+  const [session] = await prisma.session.updateManyAndReturn({
     where: {
       refreshTokenHash: hashToken(refreshToken),
       revokedAt: null,
     },
     data: { revokedAt: new Date() },
+    select: { id: true },
   })
+  if (session) disconnectSessionSockets(session.id)
 }
 
 export async function revokeSession(userId, sessionId) {
@@ -106,6 +109,7 @@ export async function revokeSession(userId, sessionId) {
     data: { revokedAt: new Date() },
   })
 
+  if (count === 1) disconnectSessionSockets(sessionId)
   return count === 1
 }
 
@@ -129,12 +133,14 @@ export function listSessions(userId) {
 }
 
 export async function revokeAllUserSessions(userId, exceptSessionId) {
-  await prisma.session.updateMany({
+  const sessions = await prisma.session.updateManyAndReturn({
     where: {
       userId,
       revokedAt: null,
       ...(exceptSessionId && { id: { not: exceptSessionId } }),
     },
     data: { revokedAt: new Date() },
+    select: { id: true },
   })
+  for (const { id } of sessions) disconnectSessionSockets(id)
 }

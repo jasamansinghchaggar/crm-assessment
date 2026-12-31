@@ -1,3 +1,4 @@
+import { publishChatEvents } from "@/realtime/emit.js"
 import {
   createConversation,
   listConversations,
@@ -14,6 +15,9 @@ export async function listConversationsHandler(req, res) {
 
 export async function createConversationHandler(req, res) {
   const conversation = await createConversation(req.auth.user, req.body)
+  await publishChatEvents(conversation.id, {
+    "conversation:updated": { conversationId: conversation.id },
+  })
   sendSuccess(res, {
     status: 201,
     message: "Conversation created",
@@ -32,6 +36,10 @@ export async function listMessagesHandler(req, res) {
 
 export async function sendMessageHandler(req, res) {
   const message = await sendMessage(req.auth.user, req.params.id, req.body)
+  await publishChatEvents(message.conversationId, {
+    "message:new": { message },
+    "conversation:updated": { conversationId: message.conversationId },
+  })
   sendSuccess(res, { status: 201, message: "Message sent", data: { message } })
 }
 
@@ -40,6 +48,11 @@ export async function markConversationReadHandler(req, res) {
     req.auth.user,
     req.params.id,
     req.body
+  )
+  await publishChatEvents(
+    data.conversationId,
+    { "message:read": data },
+    req.auth.user.id
   )
   sendSuccess(res, { message: "Conversation marked read", data })
 }
