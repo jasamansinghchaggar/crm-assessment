@@ -1,6 +1,7 @@
 import { Router } from "express"
 import {
   createConversationHandler,
+  listChatParticipantsHandler,
   listConversationsHandler,
   listMessagesHandler,
   markConversationReadHandler,
@@ -13,6 +14,7 @@ import { chatSendRateLimiter } from "@/middleware/rate-limit.js"
 import { validate } from "@/middleware/validate.js"
 import {
   chatPaginationSchema,
+  chatParticipantQuerySchema,
   conversationIdSchema,
   createConversationSchema,
   markConversationReadSchema,
@@ -24,6 +26,12 @@ const conversations = "/conversations"
 const messages = `${conversations}/:id/messages`
 
 router.use(authenticate, authorize("chat:read"))
+router.get(
+  "/participants",
+  authorize("chat:send"),
+  validate({ query: chatParticipantQuerySchema }),
+  listChatParticipantsHandler
+)
 router.get(
   conversations,
   validate({ query: chatPaginationSchema }),

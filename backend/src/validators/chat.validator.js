@@ -5,6 +5,9 @@ const id = z.string().trim().min(1).max(100)
 
 export const conversationIdSchema = z.object({ id })
 export const chatPaginationSchema = paginationSchema.strict()
+export const chatParticipantQuerySchema = paginationSchema
+  .extend({ q: z.string().trim().max(100).optional() })
+  .strict()
 
 export const createConversationSchema = z.strictObject({
   participantIds: z

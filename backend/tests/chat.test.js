@@ -68,6 +68,44 @@ test("requires membership even for admins", async () => {
   )
 })
 
+test("lets a sales rep find eligible teammates without exposing the team directory", async () => {
+  const actor = await createUser({ name: "Chat search caller" })
+  const eligible = await createUser({ name: "Chat search Alice" })
+  const granted = await createUser({ name: "Chat search Bob", role: "VIEWER" })
+  const denied = await createUser({ name: "Chat search Carol" })
+  await createUser({ name: "Chat search inactive", status: "INACTIVE" })
+  await createUser({ name: "Chat search deleted", deletedAt: new Date() })
+  const permission = await prisma.permission.findUniqueOrThrow({
+    where: { name: "chat:read" },
+  })
+  await prisma.userPermissionOverride.createMany({
+    data: [
+      { userId: granted.id, permissionId: permission.id, allowed: true },
+      { userId: denied.id, permissionId: permission.id, allowed: false },
+    ],
+  })
+
+  const chat = await chatClient(actor)
+  await chat.client.get("/api/users").expect(403)
+  const url = "/api/chat/participants?q=CHAT%20SEARCH&limit=1"
+  const first = await chat.client.get(url).expect(200)
+  assert.deepEqual(first.body.data, {
+    participants: [
+      { id: eligible.id, name: eligible.name, email: eligible.email },
+    ],
+    hasMore: true,
+  })
+  const second = await chat.client.get(`${url}&page=2`).expect(200)
+  assert.deepEqual(second.body.data, {
+    participants: [
+      { id: granted.id, name: granted.name, email: granted.email },
+    ],
+    hasMore: false,
+  })
+  await createConversation(chat, [granted.id]).expect(201)
+  await createConversation(chat, [denied.id]).expect(422)
+})
+
 test("creates group conversations and lists participant inboxes and messages", async () => {
   const creator = await createUser()
   const recipient = await createUser()

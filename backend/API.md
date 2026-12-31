@@ -248,12 +248,14 @@ All routes require `chat:read`. Only participants can access a conversation, inc
 | Route                                       | Additional permission | Input                | Success `data`                       |
 | ------------------------------------------- | --------------------- | -------------------- | ------------------------------------ |
 | `GET /api/chat/conversations`               | —                     | `page`, `limit`      | `200 { conversations, hasMore }`     |
+| `GET /api/chat/participants`                | `chat:send`           | `page`, `limit`, `q` | `200 { participants, hasMore }`      |
 | `POST /api/chat/conversations`              | `chat:send`           | `{ participantIds }` | `201 { conversation }`               |
 | `GET /api/chat/conversations/:id/messages`  | —                     | `page`, `limit`      | `200 { messages, hasMore }`          |
 | `POST /api/chat/conversations/:id/messages` | `chat:send`           | `{ body }`           | `201 { message }`                    |
 | `PATCH /api/chat/conversations/:id/read`    | —                     | `{ messageId }`      | `200 { conversationId, lastReadAt }` |
 
 - Create takes 1–19 distinct IDs of active, non-deleted users with `chat:read`. The caller is added automatically. Each successful request starts a new conversation.
+- The participant picker lists eligible teammates other than the caller as `{ id, name, email }`, sorted by name then ID. `q` searches name or email, ignoring case.
 - Conversation fields: `id`, `createdAt`, `updatedAt`, `participants: [{ id, name }]`, `latestMessage`, and the caller's `lastReadAt`. A missing latest message or read marker is `null`.
 - Message fields: `id`, `conversationId`, `senderId`, `body`, `createdAt`. The session sets the sender. Plain-text bodies are 1–5,000 characters after trimming.
 - Conversations sort by `updatedAt`, then `id`, descending. Sending a message updates activity. Messages sort by `createdAt`, then `id`, descending. Dates use ISO format.
@@ -280,7 +282,7 @@ Connect with a Socket.IO client using `/socket.io` on the backend host (local: `
 - Use the REST API for writes. Events are best-effort; refetch after connecting or reconnecting.
 - Handshake errors use `connect_error`. `error.data.code` is `UNAUTHENTICATED` for invalid credentials or `FORBIDDEN` without `chat:read`. An origin rejection is a transport error.
 - Logout, logout-all, explicit session revocation, and token or session expiry close the affected sockets. On expiry, refresh over HTTP before connecting again.
-- With the production HTTP rewrite, a host-only cookie issued through `crm.jasaman.xyz` is not sent to `api.crm.jasaman.xyz`. To use that direct socket URL, scope the auth cookies to `crm.jasaman.xyz` with `COOKIE_DOMAIN` and sign in again after the change.
+- With the production HTTP rewrite, a host-only cookie issued through `crm.jasaman.xyz` is not sent to `api.crm.jasaman.xyz`. Set `COOKIE_DOMAIN=crm.jasaman.xyz`, then clear the old CRM cookies and sign in again.
 
 ## Running the tests
 

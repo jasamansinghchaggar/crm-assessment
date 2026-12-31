@@ -1,11 +1,20 @@
 import { prisma } from "@/config/prisma.js"
-import {
-  getUserPermissions,
-  userWithAccessInclude,
-} from "@/services/user.service.js"
 import { AppError } from "@/utils/app-error.js"
 
 const newestMessageFirst = [{ createdAt: "desc" }, { id: "desc" }]
+
+const chatReadPermission = { permission: { name: "chat:read" } }
+const eligibleRecipient = {
+  status: "ACTIVE",
+  deletedAt: null,
+  OR: [
+    { permissionOverrides: { some: { ...chatReadPermission, allowed: true } } },
+    {
+      permissionOverrides: { none: chatReadPermission },
+      role: { rolePermissions: { some: chatReadPermission } },
+    },
+  ],
+}
 
 const conversationInclude = {
   participants: {
@@ -73,6 +82,31 @@ export async function listConversations(actor, { page, limit }) {
   }
 }
 
+export async function listChatParticipants(actor, { page, limit, q }) {
+  const users = await prisma.user.findMany({
+    where: {
+      ...eligibleRecipient,
+      id: { not: actor.id },
+      ...(q && {
+        AND: [
+          {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+            ],
+          },
+        ],
+      }),
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    skip: (page - 1) * limit,
+    take: limit + 1,
+    select: { id: true, name: true, email: true },
+  })
+
+  return { participants: users.slice(0, limit), hasMore: users.length > limit }
+}
+
 export async function createConversation(actor, { participantIds }) {
   if (participantIds.includes(actor.id)) {
     throw new AppError("The creator is added automatically", {
@@ -85,19 +119,10 @@ export async function createConversation(actor, { participantIds }) {
   }
 
   return prisma.$transaction(async (tx) => {
-    const participants = await tx.user.findMany({
-      where: { id: { in: participantIds }, status: "ACTIVE", deletedAt: null },
-      select: {
-        role: userWithAccessInclude.role,
-        permissionOverrides: userWithAccessInclude.permissionOverrides,
-      },
+    const eligibleCount = await tx.user.count({
+      where: { ...eligibleRecipient, id: { in: participantIds } },
     })
-    if (
-      participants.length !== participantIds.length ||
-      participants.some(
-        (user) => !getUserPermissions(user).includes("chat:read")
-      )
-    ) {
+    if (eligibleCount !== participantIds.length) {
       throw new AppError("One or more chat participants are unavailable", {
         status: 422,
         code: "CHAT_PARTICIPANT_UNAVAILABLE",

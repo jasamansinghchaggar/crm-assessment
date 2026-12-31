@@ -4,6 +4,7 @@ import {
   IconKey,
   IconLayoutDashboard,
   IconMailPlus,
+  IconMessages,
   IconShieldLock,
   IconUserCircle,
   IconUserSearch,
@@ -11,6 +12,7 @@ import {
 } from "@tabler/icons-react"
 import { matchPath, Navigate, useLocation } from "react-router"
 
+import ChatPage from "@/features/chat/chat-page"
 import { DashboardLayout } from "@/features/dashboard/dashboard-layout"
 import { DashboardOverview } from "@/features/dashboard/dashboard-overview"
 import { DemoRolePicker } from "@/features/dashboard/demo-role-picker"
@@ -73,6 +75,18 @@ export default function DashboardRoute({
             group: WORKSPACE,
             description: "Manage scheduled follow-ups and overdue reminders.",
             Component: FollowUpsPanel,
+          },
+        ]
+      : []),
+    ...(permissions.includes("chat:read")
+      ? [
+          {
+            path: `${home}/chat`,
+            label: "Chat",
+            icon: IconMessages,
+            group: WORKSPACE,
+            description: "Start a conversation or catch up with your team.",
+            Component: ChatPage,
           },
         ]
       : []),

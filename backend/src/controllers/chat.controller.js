@@ -1,12 +1,18 @@
 import { publishChatEvents } from "@/realtime/emit.js"
 import {
   createConversation,
+  listChatParticipants,
   listConversations,
   listMessages,
   markConversationRead,
   sendMessage,
 } from "@/services/chat.service.js"
 import { sendSuccess } from "@/utils/api-response.js"
+
+export async function listChatParticipantsHandler(req, res) {
+  const data = await listChatParticipants(req.auth.user, req.validatedQuery)
+  sendSuccess(res, { message: "Chat participants retrieved", data })
+}
 
 export async function listConversationsHandler(req, res) {
   const data = await listConversations(req.auth.user, req.validatedQuery)
