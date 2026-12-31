@@ -30,3 +30,10 @@ export const authRateLimiter = rateLimit({
   ...options,
   limit: AUTH_RATE_LIMIT_MAX,
 })
+
+export const chatSendRateLimiter = rateLimit({
+  ...options,
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: (req) => req.auth.user.id,
+})

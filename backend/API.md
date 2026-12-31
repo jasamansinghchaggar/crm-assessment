@@ -1,604 +1,279 @@
 # CRM API
 
-All endpoints are served under `/api`. Requests and responses use JSON.
-
-## Authentication
-
-The API authenticates with HttpOnly cookies:
-
-| Cookie          | Purpose                                  | Lifetime                             | Path        |
-| --------------- | ---------------------------------------- | ------------------------------------ | ----------- |
-| `access_token`  | JWT used to authenticate requests        | 15 minutes                           | `/`         |
-| `refresh_token` | Opaque token used to start a new session | 7 days, or 30 days with `rememberMe` | `/api/auth` |
-| `csrf_token`    | Double-submit CSRF token                 | Same as the refresh session          | `/`         |
-
-Send cookies with `credentials: "include"` in the browser. A request is
-authenticated when it carries a valid access token and the matching session is
-still active. Sessions expire at a fixed time and are not extended by activity.
-
-### CSRF
-
-Every state-changing request made with cookies must echo the `csrf_token`
-cookie in an `x-csrf-token` header. Requests are also rejected when the
-`Origin` header does not match the configured frontend origin.
-
-```http
-POST /api/auth/logout
-Cookie: access_token=...; refresh_token=...; csrf_token=...
-x-csrf-token: <value of the csrf_token cookie>
-```
-
-Public endpoints (`login`, `register`, `forgot-password`, `reset-password`,
-invitation verification) are not cookie-authenticated and do not require the
-header.
-
-### Response format
-
-```json
-{
-  "success": true,
-  "message": "Login successful",
-  "data": {}
-}
-```
-
-```json
-{
-  "success": false,
-  "message": "Invalid email or password",
-  "error": { "code": "INVALID_CREDENTIALS" }
-}
-```
-
-Validation failures use HTTP 422 and include field-level details:
-
-```json
-{
-  "success": false,
-  "message": "Validation failed",
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "details": [{ "field": "email", "message": "Invalid email address" }]
-  }
-}
-```
-
-## Endpoints
-
-### Health
-
-`GET /api/health` — public.
-
-```json
-{ "success": true, "message": "CRM API is running" }
-```
-
-### Authentication
-
-#### Staging demo
-
-On staging with `crm_demo`, `POST /api/auth/demo` starts a demo session as the
-Sales Representative. It takes no body and requires the configured staging
-`Origin`. Use it only on an access-protected staging deployment.
-
-`POST /api/auth/demo/role` accepts `{ "role": "ADMIN" }`, or `SALES_MANAGER`,
-`SALES_REP`, or `VIEWER`. It requires an authenticated demo session and CSRF
-header. It revokes the current session, issues replacement cookies, and
-returns `data: { user }` under the chosen role. The replacement retains the
-original expiry. Both endpoints and `/auth/me` and `/auth/refresh` return
-`user.isDemo: true` for demo sessions only. A normal session gets `403` when
-attempting a switch; invalid roles get `422`. Both demo routes are absent
-outside staging (`404`). Staging does not send emails.
-
-| Method | Endpoint                    | Access            | Body                                                    |
-| ------ | --------------------------- | ----------------- | ------------------------------------------------------- |
-| POST   | `/api/auth/login`           | Public            | `email`, `password`, `rememberMe`                       |
-| POST   | `/api/auth/register`        | Valid invitation  | `token`, `password`, `name` (optional)                  |
-| POST   | `/api/auth/refresh`         | Refresh cookie    | none                                                    |
-| POST   | `/api/auth/logout`          | Current session   | none                                                    |
-| GET    | `/api/auth/me`              | Authenticated     | none                                                    |
-| PATCH  | `/api/auth/profile`         | Authenticated     | `name`                                                   |
-| POST   | `/api/auth/forgot-password` | Public            | `email`                                                 |
-| POST   | `/api/auth/reset-password`  | Valid reset token | `token`, `password`                                     |
-| PATCH  | `/api/auth/change-password` | Authenticated     | `currentPassword`, `newPassword`, `revokeOtherSessions` |
-
-`login` returns the authenticated user and sets the three cookies.
-
-```json
-{
-  "success": true,
-  "message": "Login successful",
-  "data": {
-    "user": {
-      "id": "cm...",
-      "email": "jane@example.com",
-      "name": "Jane Doe",
-      "status": "ACTIVE",
-      "role": {
-        "id": "cm...",
-        "name": "SALES_REP",
-        "systemKey": "SALES_REP",
-        "scope": "OWN"
-      },
-      "permissions": ["dashboard:read", "leads:read"]
-    }
-  }
-}
-```
-
-`refresh` rotates the refresh token and returns the current user. Reusing a
-previously rotated refresh token returns `401 INVALID_REFRESH_TOKEN`.
-
-`forgot-password` always returns the same message, whether or not the account
-exists. Reset links expire after 15 minutes and can be used once. A successful
-reset revokes all existing sessions.
-
-`change-password` requires the current password. `revokeOtherSessions`
-defaults to `true` and keeps the current session signed in.
-
-`profile` updates the caller's own `name`. The email address is never
-changeable through the API, so it is rejected as an unknown field; sign in
-with the address the account was created with.
-
-### Invitations
-
-| Method | Endpoint                      | Access         | Body              |
-| ------ | ----------------------------- | -------------- | ----------------- |
-| GET    | `/api/invitations/roles`      | `users:invite` | none              |
-| GET    | `/api/invitations`            | `users:invite` | none              |
-| POST   | `/api/invitations`            | `users:invite` | `email`, `roleId` |
-| POST   | `/api/invitations/verify`     | Public         | `token`           |
-| POST   | `/api/invitations/:id/resend` | `users:invite` | none              |
-| POST   | `/api/invitations/:id/revoke` | `users:invite` | none              |
-
-Invitations expire after 24 hours. Verification does not consume the token, so
-a user can inspect the invitation before submitting the registration form. A
-resend revokes any previous outstanding invitation for the same user.
-
-`POST /api/invitations/:id/revoke` requires `users:invite` and a CSRF header.
-It marks the invitation `revokedAt` without deleting the row, so the history
-keeps showing it as `REVOKED` while its link stops verifying or registering
-immediately. Revoking is idempotent for an already-revoked invitation. It
-returns `404 INVITATION_NOT_FOUND` for an unknown id, `409
-INVITATION_ALREADY_ACCEPTED` once the invitation has been accepted, and `403
-ROLE_NOT_ALLOWED` when the caller can no longer assign the invitation's role.
-
-Inviting a role requires every permission that role grants; otherwise the API
-returns `403 ROLE_NOT_ALLOWED`.
-
-`GET /api/invitations/roles` returns `data.roles` as `{ id, name }` entries for
-roles the caller can assign. `GET /api/invitations` returns
-`data: { invitations, hasMore }`, newest first, restricted to invitations for
-assignable roles. Each item includes `id`, `email`, `role: { id, name }`,
-`createdAt`, `expiresAt`, `status` (`PENDING`, `EXPIRED`, `ACCEPTED` or
-`REVOKED`), `canResend`, and `canRevoke`. Tokens and hashes are never returned.
-
-### Team directory
-
-`GET /api/users` requires `users:read` and returns `data: { users, hasMore }`,
-newest first. Each non-deleted user includes `id`, `email`, `name`, `status`,
-`role: { id, name }`, and `department` (`{ id, name }` or `null`).
-
-`PATCH /api/users/:id` requires `users:update` and a CSRF header. The body may
-include any of `name` (string or `null`), `departmentId` (string or `null`),
-`roleId`, and `status` (`ACTIVE`, `INACTIVE`, or `SUSPENDED`). At least one
-field is required. Unknown fields are rejected.
-
-Role changes use the same rule as invitations: the target role must not grant
-permissions beyond the caller's own permissions. Setting status to `INACTIVE`
-or `SUSPENDED` revokes the user's active sessions immediately. A user cannot
-change their own role or deactivate/suspend themselves.
-
-Both list endpoints accept positive integer `page` and `limit` query parameters
-(defaults `1` and `20`; maximum page `1000000`, maximum limit `100`).
-Invalid parameters return `422 VALIDATION_ERROR`.
-
-### Departments
-
-| Method | Endpoint               | Access               | Body                             |
-| ------ | ---------------------- | -------------------- | -------------------------------- |
-| GET    | `/api/departments`     | `departments:read`   | none                             |
-| POST   | `/api/departments`     | `departments:create` | `name`, `description` (optional) |
-| PATCH  | `/api/departments/:id` | `departments:update` | `name` and/or `description`      |
-| DELETE | `/api/departments/:id` | `departments:delete` | none                             |
-
-`GET /api/departments` returns `data: { departments, hasMore }`, ordered by
-name. Each department includes `id`, `name`, `description`, `memberCount`,
-`createdAt`, and `updatedAt`.
-
-Department names are trimmed, case-insensitively unique, and required.
-`description` may be `null`/empty (stored as `null`) and is limited to 500
-characters. Deleting a department unassigns its users (`departmentId` becomes
-`null`) but does not delete users or leads.
-
-### Individual user permissions
-
-`GET /api/users/:id/permissions` returns the permission catalog and the user's
-`inheritedPermissions`, `effectivePermissions`, and `overrides`. Both this
-endpoint and `PUT /api/users/:id/permissions` require `users:read` and
-`users:update`. PUT also requires CSRF and takes the complete set of exceptions:
-
-```json
-{"overrides":[{"permission":"leads:create","allowed":true},{"permission":"reports:read","allowed":false}]}
-```
-
-Omit a permission from `overrides` to inherit it from the role again. An empty
-array restores all role defaults. The caller cannot edit their own overrides,
-manage an account with permissions beyond their own, or grant an action they
-cannot perform. ADMIN, pending, and deleted accounts cannot receive overrides.
-Changing a user's role clears their overrides. Changes are applied on the next
-authenticated API request, including requests from existing sessions.
-
-### Roles
-
-| Method | Endpoint                | Access          | Body                                      |
-| ------ | ----------------------- | --------------- | ----------------------------------------- |
-| GET    | `/api/roles`            | `roles:read`    | none                                      |
-| GET    | `/api/roles/permissions`| `roles:read`    | none                                      |
-| GET    | `/api/roles/:id`        | `roles:read`    | none                                      |
-| POST   | `/api/roles`            | `roles:create`  | `name`, `description`, `permissions`      |
-| PATCH  | `/api/roles/:id`        | `roles:update`  | any of `name`, `description`, `permissions` |
-| DELETE | `/api/roles/:id`        | `roles:delete`  | none                                      |
-
-Role management endpoints require CSRF for writes. `GET /api/roles` is the
-paginated management directory and returns `data: { roles, hasMore }`. Each
-role includes `id`, `name`, `description`, `isSystem`, `systemKey`, `scope`,
-sorted `permissions` names, `userCount`, `pendingInvitationCount`, `createdAt`,
-and `updatedAt`. It supports positive integer `page` and `limit` query
-parameters with the same bounds as other list endpoints.
-
-`GET /api/roles/permissions` returns `data: { permissions }`, the permission
-catalog as `{ name, description }` entries.
-
-`GET /api/roles/:id` returns `data: { role }` with the same fields as the
-directory. Missing roles return `404 ROLE_NOT_FOUND`.
-
-Create accepts a trimmed `name` (1–100 characters), an optional `description`
-(empty becomes `null`, maximum 500 characters), and an optional `permissions`
-array of known permission names (defaults to `[]`). Duplicate permission names,
-unknown names, and fields other than these are rejected with
-`422 VALIDATION_ERROR`. Create returns `201` with `data: { role }`. Custom roles
-receive `scope: "OWN"` and are never eligible lead assignees.
-
-Update accepts any of `name`, `description`, and `permissions`, with at least
-one field required. Providing `permissions` replaces the complete set. Delete
-returns `data: { role: { id } }` and only succeeds when no users or invitations
-reference the role.
-
-Built-in roles (`ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`) are identified
-by `systemKey` and are immutable through the API. Only custom roles can be
-edited or deleted.
-
-The permission catalog includes `chat:read` and `chat:send`. The seed grants
-both to `ADMIN`, `SALES_MANAGER`, and `SALES_REP`. Run `npm run db:seed` on
-existing databases to add these permissions to the catalog and built-in roles.
-
-Delegation rules apply to writes: the actor cannot grant a permission they do
-not hold, cannot edit or delete a role whose current permissions exceed their
-own, and cannot edit or delete the role assigned to themselves. A role can only
-be assigned to users or invitations when the actor holds every permission the
-role grants. Role changes apply on the next authenticated API request.
-
-`GET /api/invitations/roles` remains the assignable-role source for user and
-invitation pickers; `GET /api/roles` is the management directory.
-
-#### Role errors
-
-| Status | Code                          | Meaning                                               |
-| ------ | ----------------------------- | ----------------------------------------------------- |
-| 401    | `UNAUTHENTICATED`             | Missing or invalid session                            |
-| 403    | `FORBIDDEN`                   | Caller lacks the required permission                  |
-| 403    | `SYSTEM_ROLE_PROTECTED`       | Attempt to edit or delete a built-in role             |
-| 403    | `SELF_ROLE_NOT_ALLOWED`       | Attempt to edit or delete the caller's own role       |
-| 403    | `ROLE_ACCESS_NOT_ALLOWED`     | Existing role has permissions beyond the caller       |
-| 403    | `PERMISSION_GRANT_NOT_ALLOWED`| Attempt to grant a permission the caller lacks        |
-| 403    | `ROLE_NOT_ALLOWED`            | Assignment of a role with permissions beyond caller   |
-| 404    | `ROLE_NOT_FOUND`              | Role does not exist                                   |
-| 409    | `ROLE_ALREADY_EXISTS`         | Another role has the same normalized name             |
-| 409    | `ROLE_IN_USE`                 | Role is referenced by users or invitations            |
-| 409    | `ROLE_CONFLICT`               | Concurrent role change; refresh and try again         |
-| 422    | `VALIDATION_ERROR`            | Invalid body, query, or route parameters              |
-
-`409 ROLE_IN_USE` includes `error.details` with `userCount`,
-`pendingInvitationCount`, and `invitationCount`. Deleting a role is rejected
-rather than reassigning or deleting users.
-
-### Dashboard
-
-| Method | Endpoint                    | Access          |
-| ------ | --------------------------- | --------------- |
-| GET    | `/api/dashboard/summary`    | `dashboard:read` |
-
-Reporting fields in `data.summary`:
-
-- `pipelineValue` (requires `leads:read`): `{ total, leadCount, missingValueCount, byStage }`. Each open stage has `{ value, leadCount, missingValueCount }`. This is a current snapshot independent of the requested period.
-- `performance` (requires `leads:read` and `reports:read`): `{ scope, overall, representatives }`, where `scope` is `OWN`, `DEPARTMENT`, or `ORGANIZATION`. Both `overall` and each representative row include `won`, `lost`, `rate`, `closedValue`, `openPipelineValue`, and `closedByStage` (`WON` and `LOST`, each with `count` and `value`). Representative rows additionally include `assigneeId` and `assigneeName`. Rows appear for current open leads and for leads closed within the requested window; `representatives` is empty when there are none.
-- `ownPerformance` (for sales representatives with `leads:read`): same metrics as a representative row, for the signed-in representative's own leads.
-
-Values are decimal strings with two fractional digits; the dashboard displays them in INR. Missing values add zero to sums. Pipeline value sums New through Negotiation and excludes Won and Lost. Closed value sums both Won and Lost lead values within the same IST period as conversion; the rate is null when no leads closed. Attribution uses the **current** assignee, so reassignment can change past-period results. A null `assigneeId` means unassigned. All aggregates use existing lead visibility.
-
-`GET /api/dashboard/summary` returns `data: { summary }`. The summary contains
-only the sections the caller may access: `leads` (`{ total, byStatus }`) for
-`leads:read`, `team` for `users:read`, `invitations` for `users:invite`,
-`departments` for `departments:read`, and `conversion` for `leads:read`.
-
-The endpoint accepts an optional reporting window in **Asia/Kolkata (IST)**:
-
-- `period=YYYY-MM` for a single month, or
-- `from=YYYY-MM&to=YYYY-MM` for an inclusive month range (same-month range is allowed).
-
-When omitted, it defaults to the current IST month. Use either `period` or
-`from`/`to`, not both. `from` must be the same as or before `to`. Malformed
-months, incomplete ranges and unknown query parameters return `422
-VALIDATION_ERROR`.
-
-When the caller has `leads:read`, `summary.conversion` contains:
-
-```json
-{
-  "period": "2026-12",
-  "from": "2026-12",
-  "to": "2026-12",
-  "label": "December 2026 IST",
-  "start": "2026-11-30T18:30:00.000Z",
-  "end": "2026-12-31T18:30:00.000Z",
-  "won": 3,
-  "lost": 1,
-  "closed": 4,
-  "rate": 0.75
-}
-```
-
-`period` is present only for a single-month result (`from === to`). `start` is
-inclusive and `end` is exclusive; they are the UTC instants covering the whole
-selected IST range. The counts include leads currently in `WON` or `LOST` whose
-`closedAt` falls inside that range, restricted by the caller's lead visibility
-scope. Open and reopened leads and closed-stage leads without a `closedAt` are
-excluded. `closed` is `won + lost`, and `rate` is `won / (won + lost)`, or
-`null` when `closed` is `0`.
-
-The migration `20261228010000_conversion_metrics` backfills missing `closedAt`
-values for closed-stage leads from their latest stage-history entry only when
-that entry transitions to the lead's current `WON`/`LOST` stage. Closed leads
-without such a matching latest event remain unset and are excluded until the
-closing date is repaired.
-
-Dashboard errors:
-
-| Status | Code              | Meaning                                        |
-| ------ | ----------------- | ---------------------------------------------- |
-| 401    | `UNAUTHENTICATED` | Missing or invalid session                     |
-| 403    | `FORBIDDEN`       | Caller lacks `dashboard:read`                  |
-| 422    | `VALIDATION_ERROR`| Invalid month/range or unknown query parameter |
-
-#### Follow-up snapshot
-
-`GET /api/dashboard/followups` requires `dashboard:read`, `leads:read`, and
-`followups:read`. It takes no query parameters and returns
-`data: { upcoming, overdue, completed, total, asOf }`.
-
-The counts cover all follow-ups on leads the caller can see, regardless of
-assignee or conversion period. `asOf` is a UTC ISO 8601 timestamp. Open
-follow-ups due after `asOf` are upcoming; open follow-ups due at or before it
-are overdue. Completed follow-ups count only as completed, and `total` is
-the sum of the three buckets. All counts come from one database snapshot.
-Unknown query parameters return `422 VALIDATION_ERROR`.
+All routes start with `/api`. Requests and responses use JSON.
+
+## Common rules
+
+| Cookie          | Purpose                              | Lifetime                     | Path        |
+| --------------- | ------------------------------------ | ---------------------------- | ----------- |
+| `access_token`  | Authenticates requests               | 15 minutes                   | `/`         |
+| `refresh_token` | Refreshes an active session          | 7 days; 30 with `rememberMe` | `/api/auth` |
+| `csrf_token`    | Verifies cookie-authenticated writes | Same as the refresh session  | `/`         |
+
+- In the browser, use `credentials: "include"`. The server checks both the access token and its session. Activity does not extend session expiry.
+- For cookie-authenticated writes, copy `csrf_token` into `x-csrf-token`. If sent, `Origin` must match the configured frontend origin.
+- Public login, registration, password recovery, and invitation verification don't need CSRF.
+- Permissions use `resource:action` names and are read from the database on each authenticated request.
+- Paginated lists use `page` (default `1`, max `1,000,000`) and `limit` (default `20`, max `100`). `hasMore` indicates another page.
+
+| Response                                    | JSON shape / meaning                                            |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| Success                                     | `{ success: true, message, data }` (`/api/health` omits `data`) |
+| Error                                       | `{ success: false, message, error: { code, details? } }`        |
+| `401 UNAUTHENTICATED`                       | Missing or invalid authentication                               |
+| `403 FORBIDDEN`                             | Missing required permission                                     |
+| `403 CSRF_TOKEN_INVALID` / `INVALID_ORIGIN` | Missing or invalid CSRF token / untrusted origin                |
+| `422 VALIDATION_ERROR`                      | Invalid input; `error.details` lists `{ field, message }`       |
+| `429 RATE_LIMITED`                          | Too many requests                                               |
+
+## Health and authentication
+
+| Route                             | Access           | Input                                                            |
+| --------------------------------- | ---------------- | ---------------------------------------------------------------- |
+| `GET /api/health`                 | Public           | —                                                                |
+| `POST /api/auth/login`            | Public           | `email`, `password`, optional `rememberMe`                       |
+| `POST /api/auth/register`         | Invitation token | `token`, `password`, optional `name`                             |
+| `POST /api/auth/refresh`          | Refresh cookie   | —                                                                |
+| `POST /api/auth/logout`           | Current session  | —                                                                |
+| `GET /api/auth/me`                | Authenticated    | —                                                                |
+| `PATCH /api/auth/profile`         | Authenticated    | `name`                                                           |
+| `POST /api/auth/forgot-password`  | Public           | `email`                                                          |
+| `POST /api/auth/reset-password`   | Reset token      | `token`, `password`                                              |
+| `PATCH /api/auth/change-password` | Authenticated    | `currentPassword`, `newPassword`, optional `revokeOtherSessions` |
+
+- Login sets all three cookies. The returned `data.user` includes `id`, `email`, `name`, `status`, `role: { id, name, systemKey, scope }`, and `permissions`.
+- Refresh rotates the refresh token and returns the current user. Reusing a rotated token returns `401 INVALID_REFRESH_TOKEN`.
+- Password recovery returns the same message whether or not the email exists. Reset links are single-use, expire after 15 minutes, and revoke all sessions when used successfully.
+- Password changes keep the current session. `revokeOtherSessions` defaults to `true`.
+- Profile updates change the caller's name. Email updates are rejected.
+
+### Staging demo
+
+| Route                      | Input                                | Behavior                                                                           |
+| -------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `POST /api/auth/demo`      | No body; configured staging `Origin` | Starts a `SALES_REP` demo session                                                  |
+| `POST /api/auth/demo/role` | `{ role }` and CSRF                  | Revokes the old demo session and sets replacement cookies with the original expiry |
+
+- Demo routes are mounted only on staging (`crm_demo`); otherwise they return `404`. Use an access-protected staging deployment. Staging does not send email.
+- Allowed roles: `ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`. Switching with a regular session returns `403`; an invalid role returns `422`.
+- Both routes return `{ user }`. They and `/api/auth/me` and `/api/auth/refresh` set `user.isDemo: true` for demo sessions only.
 
 ### Sessions
 
-| Method | Endpoint                 | Access        |
-| ------ | ------------------------ | ------------- |
-| GET    | `/api/auth/sessions`     | Authenticated |
-| DELETE | `/api/auth/sessions/:id` | Session owner |
-| POST   | `/api/auth/logout-all`   | Authenticated |
+| Route                           | Behavior                                                          |
+| ------------------------------- | ----------------------------------------------------------------- |
+| `GET /api/auth/sessions`        | Lists the caller's active sessions                                |
+| `DELETE /api/auth/sessions/:id` | Revokes an owned session; clears cookies if it is the current one |
+| `POST /api/auth/logout-all`     | Signs the caller out everywhere                                   |
 
-`GET /api/auth/sessions` lists active sessions for the current user. Each item
-includes `id`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`
-and a `current` flag. Token hashes are never returned.
+- Session rows expose `id`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`, and `current`. Token hashes are omitted.
+- Deleting another user's session returns `404 SESSION_NOT_FOUND`.
 
-Deleting the current session also clears the authentication cookies. Deleting
-another user's session returns `404 SESSION_NOT_FOUND`.
+## Invitations
 
-### Leads
+| Route                              | Access         | Input or result                                                       |
+| ---------------------------------- | -------------- | --------------------------------------------------------------------- |
+| `GET /api/invitations/roles`       | `users:invite` | `{ roles }` with assignable `{ id, name }` entries                    |
+| `GET /api/invitations`             | `users:invite` | `{ invitations, hasMore }`, newest first, limited to assignable roles |
+| `POST /api/invitations`            | `users:invite` | `email`, `roleId`                                                     |
+| `POST /api/invitations/verify`     | Public         | `token`                                                               |
+| `POST /api/invitations/:id/resend` | `users:invite` | No body; revokes the previous outstanding invitation                  |
+| `POST /api/invitations/:id/revoke` | `users:invite` | No body; marks the invitation revoked and disables the link           |
 
-| Method | Endpoint                    | Access         |
-| ------ | --------------------------- | -------------- |
-| GET    | `/api/leads`                | `leads:read`   |
-| POST   | `/api/leads`                | `leads:create` |
-| GET    | `/api/leads/:id`            | `leads:read`   |
-| PATCH  | `/api/leads/:id`            | `leads:update` |
-| PATCH  | `/api/leads/:id/assignment` | `leads:assign` |
-| PATCH  | `/api/leads/:id/stage`      | `leads:update` |
-| GET    | `/api/leads/assignees`      | `leads:assign` |
+- Invitations expire after 24 hours. Verification does not consume the token.
+- History shows `id`, `email`, `role: { id, name }`, `createdAt`, `expiresAt`, `status`, `canResend`, and `canRevoke`. Statuses: `PENDING`, `EXPIRED`, `ACCEPTED`, `REVOKED`. Tokens and hashes are omitted.
+- Revoking is idempotent. Unknown IDs return `404 INVITATION_NOT_FOUND`; accepted invitations return `409 INVITATION_ALREADY_ACCEPTED`.
+- Assigning a role requires every permission it grants. Otherwise, the API returns `403 ROLE_NOT_ALLOWED`, including when the caller can no longer assign a role on an invitation they try to revoke.
 
-#### Lead scope
+## Team and departments
 
-Lead visibility is enforced in the service layer in addition to route
-permissions:
+| Route                         | Permission           | Input or result                                       |
+| ----------------------------- | -------------------- | ----------------------------------------------------- |
+| `GET /api/users`              | `users:read`         | `{ users, hasMore }`; non-deleted users, newest first |
+| `PATCH /api/users/:id`        | `users:update`       | Any of `name`, `departmentId`, `roleId`, `status`     |
+| `GET /api/departments`        | `departments:read`   | `{ departments, hasMore }`, sorted by name            |
+| `POST /api/departments`       | `departments:create` | `name`, optional `description`                        |
+| `PATCH /api/departments/:id`  | `departments:update` | `name` and/or `description`                           |
+| `DELETE /api/departments/:id` | `departments:delete` | Unassigns users from the department                   |
 
-| Role            | Visible leads                                                                     |
-| --------------- | --------------------------------------------------------------------------------- |
-| `ADMIN`         | All leads                                                                         |
-| `SALES_MANAGER` | Leads assigned to non-deleted users in the manager's department, plus unassigned leads |
-| `SALES_REP`     | Only leads assigned to themselves                                                 |
-| `VIEWER`        | All leads, read-only                                                              |
+- User rows include `id`, `email`, `name`, `status`, `role: { id, name }`, and `department: { id, name }` or `null`.
+- User updates require at least one known field. `name` and `departmentId` accept a string or `null`. Allowed statuses: `ACTIVE`, `INACTIVE`, `SUSPENDED`.
+- Inactivating or suspending a user revokes their sessions. Users cannot change their own role or inactivate or suspend themselves. Role changes follow invitation delegation rules.
+- Department rows include `id`, `name`, `description`, `memberCount`, `createdAt`, and `updatedAt`.
+- Department names are required, trimmed, and unique ignoring case. Descriptions are limited to 500 characters; empty descriptions become `null`. Deleting a department leaves its users and leads in place.
 
-A manager without a department sees only unassigned leads and leads assigned to
-themselves. A representative creating a lead is automatically assigned as its
-owner. Administrators and managers can assign leads to active `SALES_REP` users
-within their scope. Out-of-scope lead IDs return `404 LEAD_NOT_FOUND`; a missing
-permission returns `403 FORBIDDEN`.
+### Individual user permissions
 
-#### Lead fields
+Both routes require `users:read` and `users:update`.
 
-A lead includes `id`, `contactName`, `email`, `phone`, `company`, `jobTitle`,
-`source`, `stage`, `value`, `notes`, `closedAt`, `createdAt`, `updatedAt`,
-`assignedTo`, and `createdBy`. `value` is a decimal string with two places or
-`null`. `assignedTo` includes the user's department when set.
+| Route                            | Input or result                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/users/:id/permissions` | Permission catalog, `inheritedPermissions`, `effectivePermissions`, `overrides` |
+| `PUT /api/users/:id/permissions` | Complete `{ overrides: [{ permission, allowed }] }` set                         |
 
-Create requires `contactName` and at least one of `email` or `phone`. Optional
-fields are `company`, `jobTitle`, `source`, `value`, `notes`, and
-`assignedToId`. `email` is normalized to lowercase. Other fields are trimmed;
-empty optional strings are stored as `null`. New leads start in stage `NEW`.
+- Omit an override to inherit that permission again. An empty list restores all role defaults. Changing a user's role clears their overrides.
+- Callers cannot edit their own overrides, grant permissions they lack, or manage users with broader access. `ADMIN`, pending, and deleted users cannot receive overrides.
 
-`PATCH /api/leads/:id` accepts only the editable lead fields. It rejects
-`stage`, `assignedToId`, and unknown fields with `422 VALIDATION_ERROR`. A lead
-must keep at least one contact method.
+## Roles
 
-#### Pipeline stages
+| Route                        | Permission     | Input or result                                                  |
+| ---------------------------- | -------------- | ---------------------------------------------------------------- |
+| `GET /api/roles`             | `roles:read`   | Paginated `{ roles, hasMore }` management directory              |
+| `GET /api/roles/permissions` | `roles:read`   | `{ permissions }` with `{ name, description }` entries           |
+| `GET /api/roles/:id`         | `roles:read`   | `{ role }`, same fields as the directory                         |
+| `POST /api/roles`            | `roles:create` | `name`, optional `description` and `permissions`; `201 { role }` |
+| `PATCH /api/roles/:id`       | `roles:update` | Any of `name`, `description`, `permissions`                      |
+| `DELETE /api/roles/:id`      | `roles:delete` | `{ role: { id } }`                                               |
 
-The exact stage values are:
+- Role rows include `id`, `name`, `description`, `isSystem`, `systemKey`, `scope`, sorted `permissions`, `userCount`, `pendingInvitationCount`, `createdAt`, and `updatedAt`.
+- Names are trimmed (1–100 characters). Descriptions have a 500-character limit; empty becomes `null`. `permissions` defaults to `[]` on create and replaces the full set on update. Duplicate or unknown permissions are rejected.
+- Built-in roles cannot be changed or deleted through the API. Custom roles use `OWN` scope and are ineligible as lead assignees.
+- Callers cannot edit or delete their own role, manage a role with broader permissions, or grant a permission they lack. Use `/api/invitations/roles` for assignable role pickers.
 
-`NEW`, `CONTACTED`, `QUALIFIED`, `PROPOSAL`, `NEGOTIATION`, `WON`, `LOST`.
+| Status | Code                           | When                                                                                                                        |
+| ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `SYSTEM_ROLE_PROTECTED`        | Editing or deleting a built-in role                                                                                         |
+| 403    | `SELF_ROLE_NOT_ALLOWED`        | Editing or deleting your own role                                                                                           |
+| 403    | `ROLE_ACCESS_NOT_ALLOWED`      | Role has broader permissions than the caller                                                                                |
+| 403    | `PERMISSION_GRANT_NOT_ALLOWED` | Caller lacks a permission they tried to grant                                                                               |
+| 403    | `ROLE_NOT_ALLOWED`             | Caller cannot assign that role                                                                                              |
+| 404    | `ROLE_NOT_FOUND`               | Role does not exist                                                                                                         |
+| 409    | `ROLE_ALREADY_EXISTS`          | Normalized name is taken                                                                                                    |
+| 409    | `ROLE_IN_USE`                  | Users or invitations still reference the role; details include `userCount`, `pendingInvitationCount`, and `invitationCount` |
+| 409    | `ROLE_CONFLICT`                | Concurrent role change; refresh and retry                                                                                   |
 
-`PATCH /api/leads/:id/stage` accepts `{ "stage": "PROPOSAL" }`. Moving to `WON`
-or `LOST` sets `closedAt`; moving back to an active stage clears it. Repeating
-the current stage is a no-op. Each real change appends a stage history entry.
+## Dashboard
 
-`PATCH /api/leads/:id/assignment` accepts
-`{ "assignedToId": "<user id>" }`. Repeating the current assignee is a no-op.
-Each real change appends an assignment history entry recording the previous
-assignee, new assignee, actor, and timestamp.
+| Route                          | Access                                           | Result                                                               |
+| ------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------- |
+| `GET /api/dashboard/summary`   | `dashboard:read`                                 | `{ summary }`, with sections based on permissions                    |
+| `GET /api/dashboard/followups` | `dashboard:read`, `leads:read`, `followups:read` | `{ upcoming, overdue, completed, total, asOf }`; no query parameters |
 
-`GET /api/leads/:id` returns stage and assignment history newest first.
+| `summary` field                      | Additional access                                              | Contents                                                                                       |
+| ------------------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `leads`                              | `leads:read`                                                   | `{ total, byStatus }`                                                                          |
+| `team`, `invitations`, `departments` | `users:read`, `users:invite`, `departments:read`, respectively | Summary for each resource                                                                      |
+| `pipelineValue`                      | `leads:read`                                                   | `{ total, leadCount, missingValueCount, byStage }`; each open stage has `{ value, leadCount }` |
+| `performance`                        | `leads:read`, `reports:read`                                   | `{ scope, overall, representatives }`                                                          |
+| `ownPerformance`                     | `leads:read` and `SALES_REP`                                   | Performance for the caller's own leads                                                         |
+| `conversion`                         | `leads:read`                                                   | `{ period?, from, to, label, start, end, won, lost, closed, rate }`                            |
 
-#### List query
+- Reporting windows use Asia/Kolkata (IST). Pass `period=YYYY-MM` or both `from=YYYY-MM&to=YYYY-MM` (inclusive months). Default: current IST month. Invalid ranges or unknown parameters return `422`.
+- Conversion counts currently won or lost leads with `closedAt` in `[start, end)`, expressed in UTC. `period` appears only for single-month results. `closed = won + lost`; `rate` is `won / closed` or `null` when none closed.
+- Pipeline value is a current snapshot. It sums `NEW` through `NEGOTIATION`. Closed value includes both `WON` and `LOST` within the reporting window. Values are two-decimal strings in INR; missing values count as zero.
+- Performance scope is `OWN`, `DEPARTMENT`, or `ORGANIZATION`. Metrics: `won`, `lost`, `rate`, `closedValue`, `openPipelineValue`, and `closedByStage` (`WON` and `LOST`, each `{ count, value }`).
+- Representative rows add `assigneeId` and `assigneeName`. They cover current open leads and leads closed within the window. All aggregates respect lead visibility and use the current assignee (`null` means unassigned).
+- Follow-up counts cover visible leads, regardless of assignee or reporting window. At UTC `asOf`, open items due later are upcoming; items due at or before it are overdue. Completed items count once, in their own bucket.
 
-`GET /api/leads` supports:
+## Leads
 
-- `q` — case-insensitive search across contact name, email, phone, company, and job title.
-- `stage` — one of the pipeline stage values.
-- `source` — case-insensitive source match.
-- `assignedToId` — filter by assignee.
-- `unassigned=true` — only unassigned leads. Cannot be combined with `assignedToId`.
-- `sort` — `createdAt`, `updatedAt`, `value`, `contactName`, or `stage` (default `createdAt`).
-- `order` — `asc` or `desc` (default `desc`).
-- `page` and `limit` — same bounds as other list endpoints (defaults `1` and `20`).
+| Route                             | Permission     | Input or result                                                             |
+| --------------------------------- | -------------- | --------------------------------------------------------------------------- |
+| `GET /api/leads`                  | `leads:read`   | `{ leads, hasMore }`; see filters below                                     |
+| `POST /api/leads`                 | `leads:create` | `contactName` plus `email` or `phone`; optional fields below                |
+| `GET /api/leads/:id`              | `leads:read`   | Lead with stage and assignment history, newest first                        |
+| `PATCH /api/leads/:id`            | `leads:update` | Editable lead fields; use separate routes for stage and assignee            |
+| `PATCH /api/leads/:id/assignment` | `leads:assign` | `{ assignedToId }`                                                          |
+| `PATCH /api/leads/:id/stage`      | `leads:update` | `{ stage }`                                                                 |
+| `GET /api/leads/assignees`        | `leads:assign` | `{ assignees }` with eligible reps' `id`, `name`, `email`, and `department` |
 
-Responses return `{ leads, hasMore }`. Filters are applied on top of the
-caller's scope.
+| Role            | Visible leads                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN`         | All leads                                                                                                                          |
+| `SALES_MANAGER` | Unassigned leads and leads assigned to non-deleted users in their department. Without a department: unassigned and own leads only. |
+| `SALES_REP`     | Leads assigned to themselves                                                                                                       |
+| `VIEWER`        | All leads, read-only                                                                                                               |
 
-`GET /api/leads/assignees` returns `{ assignees }` containing active
-`SALES_REP` users the caller may assign to, with `id`, `name`, `email`, and
-`department`.
+- Optional create fields: `company`, `jobTitle`, `source`, `value`, `notes`, `assignedToId`. Emails are lowercased; other strings are trimmed. Empty optional strings become `null`.
+- Lead responses include `id`, contact fields, `source`, `stage`, `value`, `notes`, `closedAt`, `createdAt`, `updatedAt`, `assignedTo`, and `createdBy`. `value` is a two-decimal string or `null`. `assignedTo` includes the department when set.
+- Leads must keep at least one contact method. New leads start in `NEW`. Reps creating leads become their owners. Admins and managers can assign active reps in scope.
+- Stages: `NEW`, `CONTACTED`, `QUALIFIED`, `PROPOSAL`, `NEGOTIATION`, `WON`, `LOST`. Moving to `WON` or `LOST` sets `closedAt`; reopening clears it.
+- Assignment and stage changes write history; repeats are no-ops. Assignment history records the previous assignee, new assignee, actor, and timestamp.
 
-#### Interactions
+| List filter                       | Meaning                                                                                                  |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `q`                               | Searches name, email, phone, company, and job title, ignoring case                                       |
+| `stage`, `source`                 | Filter by stage or source; source ignores case                                                           |
+| `assignedToId`, `unassigned=true` | Filter by assignee or show only unassigned leads; cannot be combined                                     |
+| `sort`, `order`                   | `createdAt`, `updatedAt`, `value`, `contactName`, or `stage`; `asc` or `desc` (default `createdAt desc`) |
+| `page`, `limit`                   | Standard pagination                                                                                      |
 
-| Method | Endpoint                       | Access         | Body                                     |
-| ------ | ------------------------------ | -------------- | ---------------------------------------- |
-| GET    | `/api/leads/:id/interactions`  | `leads:read`   | none                                     |
-| POST   | `/api/leads/:id/interactions`  | `leads:update` | `type`, `description`, `occurredAt`      |
+| Status | Code                     | When                                                         |
+| ------ | ------------------------ | ------------------------------------------------------------ |
+| 403    | `ASSIGNMENT_NOT_ALLOWED` | A rep tried to assign another user                           |
+| 403    | `ASSIGNEE_NOT_ALLOWED`   | Assignee is ineligible or outside scope                      |
+| 404    | `LEAD_NOT_FOUND`         | Lead is missing or outside scope                             |
+| 409    | `DUPLICATE_LEAD`         | Normalized email **and** company match another lead in scope |
 
-Interactions are append-only: no edit or delete endpoint is provided. Both
-endpoints require lead visibility under the same scope as `GET /api/leads/:id`;
-a lead outside the caller's scope returns `404 LEAD_NOT_FOUND`. `POST` requires
-a CSRF header and sets `authorId` to the authenticated caller — `authorId` and
-`followUpId` are not accepted in the body.
+### Interactions
 
-`type` is one of `CALL`, `MEETING`, `FOLLOW_UP`, or `NOTE`. `description` is
-trimmed and limited to 1–5000 characters. `occurredAt` is a required ISO 8601
-timestamp with an explicit timezone offset and is stored in UTC.
+| Route                              | Permission     | Input or result                                                           |
+| ---------------------------------- | -------------- | ------------------------------------------------------------------------- |
+| `GET /api/leads/:id/interactions`  | `leads:read`   | `{ interactions, hasMore }`; paginated, `occurredAt` then `id` descending |
+| `POST /api/leads/:id/interactions` | `leads:update` | `type`, `description`, `occurredAt`; returns `201 { interaction }`        |
 
-Each interaction is returned as:
-
-```json
-{
-  "id": "cm...",
-  "type": "CALL",
-  "description": "Discussed renewal terms with the procurement team.",
-  "occurredAt": "2026-12-29T10:30:00.000Z",
-  "createdAt": "2026-12-29T10:35:00.000Z",
-  "author": { "id": "cm...", "name": "Jane Doe", "email": "jane@example.com" }
-}
-```
-
-`GET` returns `{ interactions, hasMore }`, ordered newest first by `occurredAt`
-then `id`, with the same `page` and `limit` bounds as other list endpoints
-(defaults `1` and `20`). `POST` returns `201` with `{ interaction }`. Only the
-known fields above are returned; unrelated user data is not exposed.
-
-| Status | Code               | Meaning                                                     |
-| ------ | ------------------ | ----------------------------------------------------------- |
-| 401    | `UNAUTHENTICATED`  | Missing or invalid session                                  |
-| 403    | `FORBIDDEN`        | Caller lacks `leads:read`/`leads:update`, or CSRF is missing |
-| 404    | `LEAD_NOT_FOUND`   | Lead does not exist or is outside caller scope              |
-| 422    | `VALIDATION_ERROR` | Invalid body, query, or route parameters                    |
-
-#### Duplicate handling
-
-Creating or updating a lead to match an existing lead's normalized email and
-company (case-insensitive) within the caller's scope returns
-`409 DUPLICATE_LEAD`. Leads with the same email but a different company, or the
-same company with a different email, are allowed.
-
-#### Lead errors
-
-| Status | Code                     | Meaning                                             |
-| ------ | ------------------------ | --------------------------------------------------- |
-| 401    | `UNAUTHENTICATED`        | Missing or invalid session                          |
-| 403    | `FORBIDDEN`              | Caller lacks the required permission                |
-| 403    | `ASSIGNMENT_NOT_ALLOWED` | Representative tried to assign another user         |
-| 403    | `ASSIGNEE_NOT_ALLOWED`   | Assignee is not an eligible representative in scope |
-| 404    | `LEAD_NOT_FOUND`         | Lead does not exist or is outside caller scope      |
-| 409    | `DUPLICATE_LEAD`         | Matching email and company already exist            |
-| 422    | `VALIDATION_ERROR`       | Invalid body, query, or route parameters            |
+- Interactions are append-only and follow the same lead visibility rules.
+- Types: `CALL`, `MEETING`, `FOLLOW_UP`, `NOTE`. `description` is 1–5,000 characters after trimming. `occurredAt` needs an ISO 8601 timezone and is stored in UTC.
+- Each row includes `id`, `type`, `description`, `occurredAt`, `createdAt`, and `author: { id, name, email }`. The session sets the author; `authorId` and `followUpId` are not accepted in the body.
 
 ## Follow-up Management
 
-All endpoints require `leads:read` and `followups:read`. Only follow-ups whose
-leads are visible under the existing lead policy are returned or editable.
+All routes require `leads:read` and `followups:read`, and follow lead visibility.
 
-| Method | Endpoint | Additional permission | Input |
-| --- | --- | --- | --- |
-| GET | `/api/followups` | — | `page`, `limit`, optional `leadId`, `mine=true`, `status` |
-| POST | `/api/followups` | `followups:create` | `leadId`, `title`, `dueAt`, optional `responsibleUserId` |
-| PATCH | `/api/followups/:id` | `followups:update` | `dueAt` |
-| POST | `/api/followups/:id/complete` | `followups:update` | none |
+| Route                              | Additional permission | Input or result                                                                     |
+| ---------------------------------- | --------------------- | ----------------------------------------------------------------------------------- |
+| `GET /api/followups`               | —                     | `page`, `limit`, optional `leadId`, `mine=true`, `status`; `{ followups, hasMore }` |
+| `POST /api/followups`              | `followups:create`    | `leadId`, `title`, `dueAt`, optional `responsibleUserId`; `201 { followup }`        |
+| `PATCH /api/followups/:id`         | `followups:update`    | `dueAt`; `{ followup }`                                                             |
+| `POST /api/followups/:id/complete` | `followups:update`    | No body; `{ followup }`                                                             |
 
-Writes require CSRF. `dueAt` is an ISO 8601 timestamp with an explicit timezone
-and is stored in UTC. The title is required and limited to 200 characters.
-Responsibility defaults to the caller. Callers with `leads:assign` may also
-choose the lead's current active assignee. Lead reassignment does not rewrite
-existing follow-up ownership.
+- `title` is required (max 200 characters). `dueAt` needs an ISO 8601 timezone and is stored in UTC.
+- Responsibility defaults to the caller. With `leads:assign`, the active lead assignee can be selected. Lead reassignment does not change follow-up ownership.
+- Lists sort by due time, then ID. Status filters: `OPEN` (upcoming and overdue), `UPCOMING`, `OVERDUE`, `COMPLETED`. Open records become overdue at `dueAt`.
+- Rows include `id`, `title`, `lead: { id, contactName }`, `responsibleUser: { id, name, email }`, `dueAt`, `completedAt`, `createdAt`, `updatedAt`, and `status`.
+- Completion is idempotent. Completed records stay in history and cannot be rescheduled. Reminders appear in the app; there is no email or push reminder, cancellation, or automatic lead interaction.
 
-The list returns `{ followups, hasMore }`, ordered by due time then ID. The
-optional status filter accepts `OPEN` (both upcoming and overdue), `UPCOMING`,
-`OVERDUE`, and `COMPLETED`. Open
-follow-ups become overdue at `dueAt`; completed follow-ups remain completed.
-Each record includes `id`, `title`, `lead: { id, contactName }`,
-`responsibleUser: { id, name, email }`, `dueAt`, `completedAt`, `createdAt`,
-`updatedAt`, and `status`. Writes return `{ followup }` (201 for create, 200
-otherwise). Completion is idempotent and records a single completion timestamp.
-Completed records remain in history and cannot be rescheduled.
-Due-state reminders appear in the application through the follow-up list and
-dashboard snapshot. There is no scheduled email or push reminder, cancellation,
-or automatic creation of a lead interaction at completion.
+| Status | Code                            | When                                          |
+| ------ | ------------------------------- | --------------------------------------------- |
+| 403    | `FOLLOWUP_ASSIGNEE_NOT_ALLOWED` | Selected assignee is ineligible               |
+| 404    | `LEAD_NOT_FOUND`                | Lead is missing or outside scope              |
+| 404    | `FOLLOWUP_NOT_FOUND`            | Follow-up is missing or outside scope         |
+| 409    | `FOLLOWUP_COMPLETED`            | Attempted to reschedule a completed follow-up |
+| 409    | `FOLLOWUP_CONFLICT`             | Concurrent write; refresh and retry           |
 
-Invalid input returns `422 VALIDATION_ERROR`; inaccessible or missing scoped
-records return `404`; an ineligible assignee returns
-`403 FOLLOWUP_ASSIGNEE_NOT_ALLOWED`. Rescheduling a completed record returns
-`409 FOLLOWUP_COMPLETED`; conflicting concurrent writes can return
-`409 FOLLOWUP_CONFLICT` and may be retried after refreshing.
+## Chat
 
-## Permissions
+All routes require `chat:read`. Only participants can access a conversation, including admins.
 
-Access checks use permissions stored in the database, so changes apply
-immediately without issuing new access tokens. Permission names follow
-`resource:action`, for example `users:invite`, `leads:read` and
-`reports:read`.
+| Route                                       | Additional permission | Input                | Success `data`                       |
+| ------------------------------------------- | --------------------- | -------------------- | ------------------------------------ |
+| `GET /api/chat/conversations`               | —                     | `page`, `limit`      | `200 { conversations, hasMore }`     |
+| `POST /api/chat/conversations`              | `chat:send`           | `{ participantIds }` | `201 { conversation }`               |
+| `GET /api/chat/conversations/:id/messages`  | —                     | `page`, `limit`      | `200 { messages, hasMore }`          |
+| `POST /api/chat/conversations/:id/messages` | `chat:send`           | `{ body }`           | `201 { message }`                    |
+| `PATCH /api/chat/conversations/:id/read`    | —                     | `{ messageId }`      | `200 { conversationId, lastReadAt }` |
 
-A `401` means the request is not authenticated. A `403` means the
-authenticated user lacks the required permission.
+- Create takes 1–19 distinct IDs of active, non-deleted users with `chat:read`. The caller is added automatically. Each successful request starts a new conversation.
+- Conversation fields: `id`, `createdAt`, `updatedAt`, `participants: [{ id, name }]`, `latestMessage`, and the caller's `lastReadAt`. A missing latest message or read marker is `null`.
+- Message fields: `id`, `conversationId`, `senderId`, `body`, `createdAt`. The session sets the sender. Plain-text bodies are 1–5,000 characters after trimming.
+- Conversations sort by `updatedAt`, then `id`, descending. Sending a message updates activity. Messages sort by `createdAt`, then `id`, descending. Dates use ISO format.
+- Mark read uses the timestamp of a message in that conversation. Older or repeated requests never move the marker backward.
+- Sends are limited to 30 requests per minute per user across conversations, in addition to the global limit.
+- The seed grants both chat permissions to `ADMIN`, `SALES_MANAGER`, and `SALES_REP`. Run `npm run db:seed` against an existing database to add them.
+
+| Status | Code                           | When                                                        |
+| ------ | ------------------------------ | ----------------------------------------------------------- |
+| 404    | `CONVERSATION_NOT_FOUND`       | Missing conversation or caller is not a participant         |
+| 404    | `MESSAGE_NOT_FOUND`            | Message is not in that conversation                         |
+| 422    | `CHAT_PARTICIPANT_UNAVAILABLE` | Invitee is missing, inactive, deleted, or lacks `chat:read` |
 
 ## Running the tests
 
-Integration tests use the Node.js test runner with Supertest and require an
-isolated PostgreSQL database:
+From `backend/`, run the Node.js/Supertest suite against an isolated PostgreSQL database:
 
 ```bash
 TEST_DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/crm_test?schema=public" npm test
 ```
 
-Set `TEST_DATABASE_URL` in the environment as shown above or in `backend/.env.local`.
-Tests apply migrations to that database and truncate test records, so it must
-never point at development or production data.
+- You can also set `TEST_DATABASE_URL` in `backend/.env.local`.
+- Tests apply migrations and truncate records. Use a dedicated test database.

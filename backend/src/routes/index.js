@@ -1,5 +1,6 @@
 import { Router } from "express"
 import authRoutes from "@/routes/auth.routes.js"
+import chatRoutes from "@/routes/chat.routes.js"
 import dashboardRoutes from "@/routes/dashboard.routes.js"
 import departmentRoutes from "@/routes/department.routes.js"
 import followUpRoutes from "@/routes/follow-up.routes.js"
@@ -18,6 +19,7 @@ router.get("/health", (_req, res) => {
 })
 
 router.use("/auth", authRoutes)
+router.use("/chat", chatRoutes)
 router.use("/dashboard", dashboardRoutes)
 router.use("/departments", departmentRoutes)
 router.use("/followups", followUpRoutes)
